@@ -20,44 +20,44 @@ export const commands = [
  new SlashCommandBuilder().setName('updates').setDescription('Manage update DM subscriptions')
   .addSubcommand(s=>s.setName('subscribe').setDescription('Opt in to future update DMs'))
   .addSubcommand(s=>s.setName('unsubscribe').setDescription('Opt out of update DMs')),
- new SlashCommandBuilder().setName('ticket-config').setDescription('Nustatyti ticket transcript ir feedback kanalą').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addChannelOption(o=>o.setName('feedback_channel').setDescription('Kanalas transcriptams ir įvertinimams').addChannelTypes(0).setRequired(true)),
- new SlashCommandBuilder().setName('suggestion').setDescription('Pasiūlyk idėją su pasirenkama nuotrauka')
-  .addStringOption(o=>o.setName('idea').setDescription('Tavo pasiūlymas').setMinLength(5).setMaxLength(1800).setRequired(true))
-  .addAttachmentOption(o=>o.setName('image').setDescription('Pasirenkama nuotrauka / pavyzdys'))
-  .addStringOption(o=>o.setName('reason').setDescription('Kodėl tai būtų naudinga?').setMaxLength(800)),
- new SlashCommandBuilder().setName('suggestion-config').setDescription('Nustatyti pasiūlymų kanalą').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addChannelOption(o=>o.setName('channel').setDescription('Kur publikuoti pasiūlymus').addChannelTypes(0).setRequired(true)),
- new SlashCommandBuilder().setName('apply').setDescription('Pateikti staff paraišką (forma)'),
- new SlashCommandBuilder().setName('applications').setDescription('Peržiūrėti naujausias staff paraiškas').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addIntegerOption(o=>o.setName('limit').setDescription('Kiek paraiškų rodyti (1–15)').setMinValue(1).setMaxValue(15)),
- new SlashCommandBuilder().setName('suggestion-status').setDescription('Pakeisti pasiūlymo būseną').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addStringOption(o=>o.setName('message_id').setDescription('Pasiūlymo Discord žinutės ID').setRequired(true))
-  .addStringOption(o=>o.setName('status').setDescription('Nauja būsena').setRequired(true)
+ new SlashCommandBuilder().setName('ticket-config').setDescription('Configure the ticket transcript and feedback channel').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addChannelOption(o=>o.setName('feedback_channel').setDescription('Channel for transcripts and feedback').addChannelTypes(0).setRequired(true)),
+ new SlashCommandBuilder().setName('suggestion').setDescription('Submit a suggestion with an optional image')
+  .addStringOption(o=>o.setName('idea').setDescription('Your suggestion').setMinLength(5).setMaxLength(1800).setRequired(true))
+  .addAttachmentOption(o=>o.setName('image').setDescription('Optional image or example'))
+  .addStringOption(o=>o.setName('reason').setDescription('Why would this be useful?').setMaxLength(800)),
+ new SlashCommandBuilder().setName('suggestion-config').setDescription('Configure the suggestions channel').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addChannelOption(o=>o.setName('channel').setDescription('Where suggestions should be posted').addChannelTypes(0).setRequired(true)),
+ new SlashCommandBuilder().setName('apply').setDescription('Submit a staff application form'),
+ new SlashCommandBuilder().setName('applications').setDescription('View recent staff applications').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addIntegerOption(o=>o.setName('limit').setDescription('Number of applications to show (1–15)').setMinValue(1).setMaxValue(15)),
+ new SlashCommandBuilder().setName('suggestion-status').setDescription('Change a suggestion's status').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption(o=>o.setName('message_id').setDescription('Discord message ID of the suggestion').setRequired(true))
+  .addStringOption(o=>o.setName('status').setDescription('New status').setRequired(true)
    .addChoices({name:'Pending',value:'pending'},{name:'Accepted',value:'accepted'},{name:'In Progress',value:'in_progress'},{name:'Implemented',value:'implemented'},{name:'Denied',value:'denied'}))
-  .addStringOption(o=>o.setName('note').setDescription('Staff komentaras (nebūtina)').setMaxLength(500)),
- new SlashCommandBuilder().setName('giveaway-reroll').setDescription('Išrinkti naują pasibaigusio giveaway laimėtoją').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addStringOption(o=>o.setName('message_id').setDescription('Pasibaigusio giveaway Discord žinutės ID').setRequired(true))
-  .addIntegerOption(o=>o.setName('winners').setDescription('Kiek naujų laimėtojų (1–20)').setMinValue(1).setMaxValue(20)),
- new SlashCommandBuilder().setName('faq-set').setDescription('Sukurti arba pakeisti automatinį atsakymą').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addStringOption(o=>o.setName('trigger').setDescription('Tikslus klausimas / frazė').setMinLength(3).setMaxLength(100).setRequired(true))
-  .addStringOption(o=>o.setName('answer').setDescription('Automatinis atsakymas').setMinLength(1).setMaxLength(1500).setRequired(true)),
- new SlashCommandBuilder().setName('faq-remove').setDescription('Išjungti automatinį atsakymą').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addStringOption(o=>o.setName('trigger').setDescription('Klausimas / frazė').setRequired(true)),
- new SlashCommandBuilder().setName('faq-list').setDescription('Peržiūrėti automatinio atsakiklio taisykles').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
- new SlashCommandBuilder().setName('dm').setDescription('Siųsti asmeninę žinutę nariui per botą').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addUserOption(o=>o.setName('user').setDescription('Kam siųsti žinutę').setRequired(true))
-  .addStringOption(o=>o.setName('message').setDescription('Žinutės tekstas').setMinLength(1).setMaxLength(1800).setRequired(true)),
- new SlashCommandBuilder().setName('dm-history').setDescription('Peržiūrėti boto DM siuntimo istoriją').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addIntegerOption(o=>o.setName('limit').setDescription('Įrašų skaičius (1–15)').setMinValue(1).setMaxValue(15)),
- new SlashCommandBuilder().setName('dm-update').setDescription('Siųsti atnaujinimą DM užsiprenumeravusiems nariams').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addStringOption(o=>o.setName('title').setDescription('Atnaujinimo pavadinimas').setMinLength(3).setMaxLength(100).setRequired(true))
-  .addStringOption(o=>o.setName('message').setDescription('Atnaujinimo tekstas').setMinLength(5).setMaxLength(1500).setRequired(true)),
- new SlashCommandBuilder().setName('createorder').setDescription('Sukurti skaitmeninį užsakymą (administratoriams)').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .addStringOption(o=>o.setName('ordernumber').setDescription('Užsakymo numeris').setMinLength(3).setMaxLength(40).setRequired(true))
-  .addStringOption(o=>o.setName('product_name').setDescription('Produkto pavadinimas').setMinLength(1).setMaxLength(150).setRequired(true))
-  .addUserOption(o=>o.setName('buyer').setDescription('Pirkėjas (rekomenduojama)'))
-  .addStringOption(o=>o.setName('productnumber').setDescription('Prekės numeris (numatyta: 1)').setMaxLength(30)),
+  .addStringOption(o=>o.setName('note').setDescription('Staff comment (optional)').setMaxLength(500)),
+ new SlashCommandBuilder().setName('giveaway-reroll').setDescription('Select new winners for a finished giveaway').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption(o=>o.setName('message_id').setDescription('Discord message ID of the finished giveaway').setRequired(true))
+  .addIntegerOption(o=>o.setName('winners').setDescription('Number of new winners (1–20)').setMinValue(1).setMaxValue(20)),
+ new SlashCommandBuilder().setName('faq-set').setDescription('Create or update an automatic reply').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption(o=>o.setName('trigger').setDescription('Exact question or phrase').setMinLength(3).setMaxLength(100).setRequired(true))
+  .addStringOption(o=>o.setName('answer').setDescription('Automatic reply').setMinLength(1).setMaxLength(1500).setRequired(true)),
+ new SlashCommandBuilder().setName('faq-remove').setDescription('Disable an automatic reply').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption(o=>o.setName('trigger').setDescription('Question or phrase').setRequired(true)),
+ new SlashCommandBuilder().setName('faq-list').setDescription('View auto-responder rules').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+ new SlashCommandBuilder().setName('dm').setDescription('Send a private message to a member through the bot').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addUserOption(o=>o.setName('user').setDescription('Recipient').setRequired(true))
+  .addStringOption(o=>o.setName('message').setDescription('Message text').setMinLength(1).setMaxLength(1800).setRequired(true)),
+ new SlashCommandBuilder().setName('dm-history').setDescription('View bot DM delivery history').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addIntegerOption(o=>o.setName('limit').setDescription('Number of records (1–15)').setMinValue(1).setMaxValue(15)),
+ new SlashCommandBuilder().setName('dm-update').setDescription('Send an update DM to subscribed members').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addStringOption(o=>o.setName('title').setDescription('Update title').setMinLength(3).setMaxLength(100).setRequired(true))
+  .addStringOption(o=>o.setName('message').setDescription('Update text').setMinLength(5).setMaxLength(1500).setRequired(true)),
+ new SlashCommandBuilder().setName('createorder').setDescription('Create a digital order (administrators only)').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption(o=>o.setName('ordernumber').setDescription('Order number').setMinLength(3).setMaxLength(40).setRequired(true))
+  .addStringOption(o=>o.setName('product_name').setDescription('Product name').setMinLength(1).setMaxLength(150).setRequired(true))
+  .addUserOption(o=>o.setName('buyer').setDescription('Buyer (recommended)'))
+  .addStringOption(o=>o.setName('productnumber').setDescription('Item number (default: 1)').setMaxLength(30)),
  new SlashCommandBuilder().setName('product').setDescription('Product-specific customer updates (administrators only)').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand(c=>c.setName('announcement').setDescription('DM customers who bought a specific Product Library product')
    .addStringOption(o=>o.setName('product').setDescription('Select product from Product Library').setRequired(true).setAutocomplete(true))
