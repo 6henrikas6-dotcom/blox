@@ -862,10 +862,17 @@ client.on(Events.InteractionCreate,async interaction=>{
    if(!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'Tik support komanda gali priskirti ticketą.',flags:MessageFlags.Ephemeral});return;}
    const ch=interaction.channel;
    if(!ch||ch.type!==ChannelType.GuildText){await interaction.reply({content:'Neteisingas kanalas',flags:MessageFlags.Ephemeral});return;}
-   if(ch.topic?.startsWith('Claimed by ')){await interaction.reply({content:ch.topic,flags:MessageFlags.Ephemeral});return;}
-   await ch.setTopic('Claimed by '+interaction.user.username+' ('+userId+')');
-   await interaction.reply({content:'Ticketas priskirtas tau.',flags:MessageFlags.Ephemeral});
-   await ch.send({content:'🛠️ Ticketą perėmė <@'+userId+'>',allowedMentions:{users:[userId]}});
+   // Persist the claim before announcing it: the SLA scanner reads claimedById.
+   if(ch.topic?.startsWith('Claimed by ')){
+    const previousClaimer=/^Claimed by .*\((\d+)\)$/.exec(ch.topic)?.[1];
+    if(previousClaimer)await db.supportTicket.updateMany({where:{id:ticket.id,status:'open',claimedById:null},data:{claimedById:previousClaimer}});
+    await interaction.reply({content:'This ticket is already claimed.',flags:MessageFlags.Ephemeral});return;
+   }
+   const claimed=await db.supportTicket.updateMany({where:{id:ticket.id,status:'open',claimedById:null},data:{claimedById:userId}});
+   if(!claimed.count){await interaction.reply({content:'This ticket is already claimed.',flags:MessageFlags.Ephemeral});return;}
+   await ch.setTopic('Claimed by '+interaction.user.username+' ('+userId+')').catch(e=>log.warn(e,'Could not update claimed ticket channel topic'));
+   await interaction.reply({content:'This ticket has been assigned to you.',flags:MessageFlags.Ephemeral});
+   await ch.send({content:'🛠️ Ticket claimed by <@'+userId+'>',allowedMentions:{users:[userId]}});
    await audit(guildId,'TICKET_CLAIM',userId,ch.id);return;
   }
   if(interaction.customId==='dg_ticket_close'){
@@ -1055,8 +1062,17 @@ async function checkTicketSla(){
   const cfg=await db.communityPanel.findUnique({where:{guildId:ticket.guildId}});
   const ch=await guild.channels.fetch(ticket.channelId).catch(()=>null);
   if(!ch?.isTextBased()||!('send' in ch))continue;
-  const role=cfg?.supportRoleId?'<@&'+cfg.supportRoleId+'>':'Support komanda';
-  const delivered=await ch.send({content:'⏰ **Ticket SLA:** '+role+' — šis ticketas nepriimtas jau '+thresholdMinutes+' min. Paspauskite **Priimti / Claim**.',allowedMentions:{roles:cfg?.supportRoleId?[cfg.supportRoleId]:[]}}).then(()=>true).catch(e=>{log.warn({error:e,ticketId:ticket.id},'Ticket SLA delivery failed');return false;});
+  // Check current state before sending; an agent may have claimed it during the scan.
+  const latest=await db.supportTicket.findUnique({where:{id:ticket.id},select:{status:true,claimedById:true}});
+  if(latest?.status!=='open'||latest.claimedById)continue;
+  // Heal legacy tickets whose claim was only recorded in the channel topic.
+  const legacyClaimer=/^Claimed by .*\((\d+)\)$/.exec(ch.type===ChannelType.GuildText?(ch.topic??''):'')?.[1];
+  if(legacyClaimer){
+   await db.supportTicket.updateMany({where:{id:ticket.id,status:'open',claimedById:null},data:{claimedById:legacyClaimer}});
+   continue;
+  }
+  const role=cfg?.supportRoleId?'<@&'+cfg.supportRoleId+'>':'Support Team';
+  const delivered=await ch.send({content:'⏰ **Ticket SLA:** '+role+' — This ticket has been unclaimed for '+thresholdMinutes+' minutes. Please click **Claim**.',allowedMentions:{roles:cfg?.supportRoleId?[cfg.supportRoleId]:[]}}).then(()=>true).catch(e=>{log.warn({error:e,ticketId:ticket.id},'Ticket SLA delivery failed');return false;});
   if(delivered)await audit(ticket.guildId,'TICKET_SLA_REMINDER',undefined,marker);
  }
 }
