@@ -31,7 +31,7 @@ export const commands = [
  new SlashCommandBuilder().setName('apply').setDescription('Submit a staff application form'),
  new SlashCommandBuilder().setName('applications').setDescription('View recent staff applications').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .addIntegerOption(o=>o.setName('limit').setDescription('Number of applications to show (1–15)').setMinValue(1).setMaxValue(15)),
- new SlashCommandBuilder().setName('suggestion-status').setDescription('Change a suggestion's status').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+ new SlashCommandBuilder().setName('suggestion-status').setDescription('Change the status of a suggestion').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .addStringOption(o=>o.setName('message_id').setDescription('Discord message ID of the suggestion').setRequired(true))
   .addStringOption(o=>o.setName('status').setDescription('New status').setRequired(true)
    .addChoices({name:'Pending',value:'pending'},{name:'Accepted',value:'accepted'},{name:'In Progress',value:'in_progress'},{name:'Implemented',value:'implemented'},{name:'Denied',value:'denied'}))
