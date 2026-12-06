@@ -32,7 +32,7 @@ export async function POST(request:NextRequest){
  if(!['preparing','reviewing','ready'].includes(preparationStatus))return NextResponse.json({error:'Invalid item status.'},{status:400});
  if(!orderPattern.test(orderNumber)||!productPattern.test(productNumber)||!productName||productName.length>150)
   return NextResponse.json({error:'Provide an order number (3–40 characters), item number, and product name.'},{status:400});
- if(buyerId&&!/^\d{17,20}$/.test(buyerId))return NextResponse.json({error:'The buyer's Discord ID must be 17–20 digits.'},{status:400});
+ if(buyerId&&!/^\d{17,20}$/.test(buyerId))return NextResponse.json({error:'The buyer Discord ID must be 17–20 digits.'},{status:400});
  const libraryItemId=str('libraryItemId');
  if(libraryItemId&&!/^c[a-z0-9]{15,35}$/i.test(libraryItemId))return NextResponse.json({error:'Invalid product library selection.'},{status:400});
  const file=form.get('file');
