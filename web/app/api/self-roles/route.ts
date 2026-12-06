@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   for(const option of options){
    const role=roles.find(r=>r.id===option.roleId);
    if(!role||role.managed||role.id===guildId||role.position>=highest||(BigInt(role.permissions)&dangerous)!==BigInt(0))
-    return NextResponse.json({error:'Role '+option.label+' is managed, above the bot's role, or has dangerous permissions. Move the bot's role higher and select a regular role.'},{status:400});
+    return NextResponse.json({error:'Role '+option.label+' is managed, above the bot role, or has dangerous permissions. Move the bot role higher and select a regular role.'},{status:400});
   }
   // Discord Components V2: one container groups banners, text and interactive roles.
   const accent=/^#[0-9a-fA-F]{6}$/.test(color)?parseInt(color.slice(1),16):0x8066f2;
