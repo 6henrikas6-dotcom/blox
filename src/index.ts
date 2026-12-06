@@ -383,7 +383,7 @@ client.on(Events.InteractionCreate,async interaction=>{
           });
         }catch(error){
           log.warn({error:orderDeliveryErrorInfo(error),guildId:id,productId:product.id,recipientId:recipient.id},'Giveproduct DM delivery failed');
-          await interaction.editReply('Could not send the product via DM. Check the recipient's privacy settings, whether the bot is blocked, and the Discord file-size limit.');return;
+          await interaction.editReply('Could not send the product via DM. Check recipient privacy settings, whether the bot is blocked, and the Discord file-size limit.');return;
         }
         await db.auditEvent.create({data:{guildId:id,event:'ADMIN_PRODUCT_GIVEN',actorId:interaction.user.id,detail:JSON.stringify({productId:product.id,productName:product.name,recipientId:recipient.id})}}).catch(error=>log.warn({error:orderDeliveryErrorInfo(error)},'Giveproduct audit failed'));
         await interaction.editReply('✅ Product **'+productLabel+'** successfully sent to <@'+recipient.id+'> DM.');
@@ -523,7 +523,7 @@ client.on(Events.InteractionCreate,async interaction=>{
         update:{productName}
       });
       await audit(id,'ORDER_CREATED',interaction.user.id,orderNumber+' #'+productNumber);
-      await interaction.reply({content:'📦 **Order #'+orderNumber+'** · Item #'+productNumber+' — '+productName+'\n'+(buyerId?'Buyer: <@'+buyerId+'>':'⚠️ No buyer has been assigned')+'\nUpload the file in the website's **Orders** section. Collection: `/recieveorder`.',flags:MessageFlags.Ephemeral});return;
+      await interaction.reply({content:'📦 **Order #'+orderNumber+'** · Item #'+productNumber+' — '+productName+'\n'+(buyerId?'Buyer: <@'+buyerId+'>':'⚠️ No buyer has been assigned')+'\nUpload the file in the website **Orders** section. Collection: `/recieveorder`.',flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='recieveorder'){
       const orderNumber=interaction.options.getString('ordernumber',true).trim();
