@@ -129,18 +129,18 @@ async function moderateSpam(message:import('discord.js').Message<true>):Promise<
  const phishing=riskyDomains.test(text) && (suspiciousWords.test(text)||/nitro|gift|verify|login|claim|free/i.test(text));
  const inviteSpam=suspiciousInvite.test(text) && (history.filter(x=>now-x.at<45_000&&x.signature===signature).length>=3);
  const flood=history.filter(x=>now-x.at<10_000).length>=7;
- const reason=phishing?'Įtartina phishing / scam nuoroda':inviteSpam?'Pasikartojančios Discord invite nuorodos':everyone?'@everyone/@here arba masiniai role paminėjimai':massMentions?'Masiniai narių paminėjimai':duplicateCount>=3?'Pasikartojantis spam':(images>=4||recentImages>=8)?'Masinis nuotraukų spam':suspiciousPromo?'Įtartina reklama / scam':flood?'Žinučių flood':null;
+ const reason=phishing?'Suspicious phishing/scam link':inviteSpam?'Repeated Discord invite links':everyone?'@everyone/@here or mass role mentions':massMentions?'Mass member mentions':duplicateCount>=3?'Repeated spam':(images>=4||recentImages>=8)?'Mass image spam':suspiciousPromo?'Suspicious advertising/scam':flood?'Message flood':null;
  if(!reason)return false;
  const deleted=await message.delete().then(()=>true).catch(()=>false);
  const state=violations.get(key),count=(state&&now-state.last<30*60_000?state.count:0)+1;
  violations.set(key,{count,last:now});
- let action='Tik ištrinta žinutė';
+ let action='Message deleted only';
  if(count>=2 && message.member?.moderatable){
   const duration=Math.min(60,count===2?10:30);
   const timed=await message.member.timeout(duration*60_000,'Lextrum AutoMod: '+reason).then(()=>true).catch(()=>false);
   if(timed)action='Timeout '+duration+' min';
  }
- const details='🛡️ **Anti-raid / AutoMod**\nNarys: <@'+message.author.id+'> ('+message.author.id+')\nKanalas: <#'+message.channelId+'>\nPriežastis: '+reason+'\nVeiksmas: '+action+'\nIštrinta: '+(deleted?'taip':'ne (trūksta teisių)')+'\nPriedai: '+message.attachments.size+'\nTekstas: '+(message.content.slice(0,350).replace(/@/g,'＠')||'[tik failai]');
+ const details='🛡️ **Anti-raid / AutoMod**\nMember: <@'+message.author.id+'> ('+message.author.id+')\nChannel: <#'+message.channelId+'>\nReason: '+reason+'\nAction: '+action+'\nDeleted: '+(deleted?'taip':'no (insufficient permissions)')+'\nAttachments: '+message.attachments.size+'\nContent: '+(message.content.slice(0,350).replace(/@/g,'＠')||'[attachments only]');
  await antiRaidLog(message.guildId,details);
  await audit(message.guildId,'AUTOMOD_SPAM',message.author.id,reason+'; '+action);
  return true;
@@ -166,10 +166,10 @@ async function audit(guildId:string,event:string,actorId?:string,detail?:string)
   const person=actorId?'<@'+actorId+'> ('+actorId+')':'Sistema';
   const descriptions:Record<string,string>={
     VERIFY:'✅ **Narys patvirtintas / Verified**',
-    MEMBER_LEFT:'👋 **Narys išėjo / Member left**',
-    RAID_ALERT:'🚨 **Anti-Raid įspėjimas**',
-    MASS_MENTIONS:'🛡️ **Masiniai paminėjimai**',
-    AUTOMOD_SPAM:'🛡️ **AutoMod pažeidimas**'
+    MEMBER_LEFT:'👋 **Member left**',
+    RAID_ALERT:'🚨 **Anti-Raid warning**',
+    MASS_MENTIONS:'🛡️ **Mass mentions**',
+    AUTOMOD_SPAM:'🛡️ **AutoMod violation**'
   };
   const heading=descriptions[event]??'📋 **'+event.replace(/_/g,' ')+'**';
   const body=heading+'\n**Narys / User:** '+person+(detail?'\n**Informacija:** '+detail.replace(/@/g,'＠'):'')+'\n**Laikas:** <t:'+Math.floor(Date.now()/1000)+':F>';
@@ -270,7 +270,7 @@ client.on(Events.MessageCreate,async message=>{
           await channel.send({files:[new AttachmentBuilder(card,{name:'lextrum-level-up.png'})]});
         }catch(error){
           log.warn({error,guildId:message.guildId,userId:message.author.id},'Level-up card failed; sending text fallback');
-          await channel.send({content:'🎉 <@'+message.author.id+'> pasiekė **'+level+'** lygį!',allowedMentions:{users:[message.author.id]}}).catch(e=>log.error(e,'Level-up fallback failed'));
+          await channel.send({content:'🎉 <@'+message.author.id+'> reached **'+level+'** level!',allowedMentions:{users:[message.author.id]}}).catch(e=>log.error(e,'Level-up fallback failed'));
         }
       }else log.warn({guildId:message.guildId,channelId:auto?.levelChannelId},'Level-up channel unavailable');
       await audit(message.guildId,'LEVEL_UP',message.author.id,String(level));
@@ -343,18 +343,18 @@ client.on(Events.InteractionCreate,async interaction=>{
     }
     if(cmd==='giveproduct'){
       if(!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)){
-        await interaction.reply({content:'Ši komanda skirta tik administratoriams.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'This command is restricted to administrators.',flags:MessageFlags.Ephemeral});return;
       }
       const recipient=interaction.options.getUser('user',true);
       const chosen=interaction.options.getString('product',true).trim();
       if(recipient.bot){
-        await interaction.reply({content:'Pasirink tikrą Discord narį, ne botą.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'Select a real Discord member, not a bot.',flags:MessageFlags.Ephemeral});return;
       }
       await interaction.deferReply({flags:MessageFlags.Ephemeral});
       try{
         const member=await guild.members.fetch(recipient.id).catch(()=>null);
         if(!member){
-          await interaction.editReply('Pasirinktas gavėjas nėra šio serverio narys.');return;
+          await interaction.editReply('The selected recipient is not a member of this server.');return;
         }
         // Autocomplete returns a library ID. A manually typed title is accepted only if unique.
         let product=/^c[a-z0-9]{15,35}$/i.test(chosen)
@@ -363,15 +363,15 @@ client.on(Events.InteractionCreate,async interaction=>{
         if(!product){
           const exact=await db.productLibraryItem.findMany({where:{guildId:id,name:{equals:chosen,mode:'insensitive'}},take:2});
           if(exact.length>1){
-            await interaction.editReply('Rasti keli produktai tokiu pavadinimu. Pasirink konkretų produktą iš automatinio sąrašo.');return;
+            await interaction.editReply('Multiple products have this name. Select a specific product from the autocomplete list.');return;
           }
           product=exact[0]??null;
         }
         if(!product){
-          await interaction.editReply('Produktas nerastas Product Library. Pasirink jį iš siūlomo sąrašo.');return;
+          await interaction.editReply('Product not found in the Product Library. Select one from the suggested list.');return;
         }
         if(!product.fileData?.length||!product.fileName){
-          await interaction.editReply('Šiam produktui nėra pridėto failo. Patikrink Product Library.');return;
+          await interaction.editReply('This product has no attached file. Check the Product Library.');return;
         }
         const safeFileName=orderAttachmentName(product.fileName,product.id);
         const productLabel=product.name.replace(/[@*_~`|]/g,'').slice(0,150);
@@ -383,13 +383,13 @@ client.on(Events.InteractionCreate,async interaction=>{
           });
         }catch(error){
           log.warn({error:orderDeliveryErrorInfo(error),guildId:id,productId:product.id,recipientId:recipient.id},'Giveproduct DM delivery failed');
-          await interaction.editReply('Nepavyko išsiųsti produkto į DM. Patikrink gavėjo privatumo nustatymus, ar botas neužblokuotas ir ar failas neviršija Discord limito.');return;
+          await interaction.editReply('Could not send the product via DM. Check the recipient's privacy settings, whether the bot is blocked, and the Discord file-size limit.');return;
         }
         await db.auditEvent.create({data:{guildId:id,event:'ADMIN_PRODUCT_GIVEN',actorId:interaction.user.id,detail:JSON.stringify({productId:product.id,productName:product.name,recipientId:recipient.id})}}).catch(error=>log.warn({error:orderDeliveryErrorInfo(error)},'Giveproduct audit failed'));
-        await interaction.editReply('✅ Produktas **'+productLabel+'** sėkmingai išsiųstas į <@'+recipient.id+'> DM.');
+        await interaction.editReply('✅ Product **'+productLabel+'** successfully sent to <@'+recipient.id+'> DM.');
       }catch(error){
         log.error({error:orderDeliveryErrorInfo(error)},'Giveproduct failed');
-        await interaction.editReply('Nepavyko surasti arba išsiųsti produkto. Bandyk dar kartą.').catch(()=>{});
+        await interaction.editReply('Could not find or send the product. Please try again.').catch(()=>{});
       }
       return;
     }
@@ -400,13 +400,13 @@ client.on(Events.InteractionCreate,async interaction=>{
       const title=interaction.options.getString('title',true).trim();
       const body=interaction.options.getString('message',true).trim();
       if(title.length<3||title.length>100||body.length<5||body.length>1500){
-        await interaction.reply({content:'Patikrink pavadinimo ir teksto ilgį.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'Check the title and message length.',flags:MessageFlags.Ephemeral});return;
       }
       const recent=await db.auditEvent.findFirst({where:{guildId:id,event:'DM_UPDATE_BROADCAST',createdAt:{gte:new Date(Date.now()-24*60*60_000)}},orderBy:{createdAt:'desc'}});
-      if(recent){await interaction.reply({content:'Atnaujinimų DM galima siųsti ne dažniau kaip kartą per 24 valandas.',flags:MessageFlags.Ephemeral});return;}
+      if(recent){await interaction.reply({content:'Update DMs may only be sent once every 24 hours.',flags:MessageFlags.Ephemeral});return;}
       const subscribers=await db.subscription.findMany({where:{guildId:id,enabled:true},select:{userId:true},take:101});
-      if(subscribers.length>100){await interaction.reply({content:'Yra daugiau nei 100 prenumeratorių. Masinis siuntimas sustabdytas – reikalinga atskira eilės sistema.',flags:MessageFlags.Ephemeral});return;}
-      if(!subscribers.length){await interaction.reply({content:'Nėra prenumeratorių. Nariai gali užsiprenumeruoti su /updates subscribe.',flags:MessageFlags.Ephemeral});return;}
+      if(subscribers.length>100){await interaction.reply({content:'There are more than 100 subscribers. Bulk delivery has been stopped; a dedicated queue is required.',flags:MessageFlags.Ephemeral});return;}
+      if(!subscribers.length){await interaction.reply({content:'There are no subscribers. Members can subscribe with /updates subscribe.',flags:MessageFlags.Ephemeral});return;}
       await interaction.deferReply({flags:MessageFlags.Ephemeral});
       await db.auditEvent.create({data:{guildId:id,event:'DM_UPDATE_BROADCAST',actorId:interaction.user.id,detail:JSON.stringify({title,recipients:subscribers.length})}});
       let sent=0,failed=0,skipped=0;
@@ -416,101 +416,101 @@ client.on(Events.InteractionCreate,async interaction=>{
           if(!current?.enabled){skipped++;continue;}
           const member=await guild.members.fetch(sub.userId).catch(()=>null);
           if(!member||member.user.bot){skipped++;continue;}
-          await member.send({content:'📢 **'+title.replace(/[@*_~`|]/g,'')+'**\n\n'+body+'\n\n_Šio serverio atnaujinimai. Atsisakyti: /updates unsubscribe_',allowedMentions:{parse:[]}});
+          await member.send({content:'📢 **'+title.replace(/[@*_~`|]/g,'')+'**\n\n'+body+'\n\n_Updates from this server. Unsubscribe: /updates unsubscribe_',allowedMentions:{parse:[]}});
           sent++;
         }catch(e){failed++;log.warn({err:e,userId:sub.userId},'Update DM delivery failed');}
         await new Promise(resolve=>setTimeout(resolve,1100));
       }
       await db.auditEvent.create({data:{guildId:id,event:'DM_UPDATE_RESULT',actorId:interaction.user.id,detail:JSON.stringify({sent,failed,skipped})}});
-      await interaction.editReply('📨 Atnaujinimas išsiųstas. Pavyko: '+sent+' • nepavyko: '+failed+' • praleista: '+skipped+'. Tik užsiprenumeravusiems nariams.');return;
+      await interaction.editReply('📨 Update sent. Successful: '+sent+' • failed: '+failed+' • skipped: '+skipped+'. Subscribers only.');return;
     }
     if(cmd==='dm'||cmd==='dm-history'){
       if(!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)){
-        await interaction.reply({content:'Ši komanda skirta tik serverio administratoriams.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'This command is restricted to server administrators.',flags:MessageFlags.Ephemeral});return;
       }
       if(cmd==='dm-history'){
         const records=await db.auditEvent.findMany({where:{guildId:id,event:'ADMIN_DM_SENT'},orderBy:{createdAt:'desc'},take:interaction.options.getInteger('limit')??10});
-        const lines=records.map(x=>'• <t:'+Math.floor(x.createdAt.getTime()/1000)+':f> • admin: <@'+x.actorId+'> • gavėjas: <@'+(x.detail??'unknown')+'>');
-        await interaction.reply({content:lines.length?'📩 **DM siuntimo istorija** (žinučių turinys nesaugomas)\n'+lines.join('\n'):'Išsiųstų DM įrašų nėra.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
+        const lines=records.map(x=>'• <t:'+Math.floor(x.createdAt.getTime()/1000)+':f> • admin: <@'+x.actorId+'> • recipient: <@'+(x.detail??'unknown')+'>');
+        await interaction.reply({content:lines.length?'📩 **DM delivery history** (message content is not stored)\n'+lines.join('\n'):'No DM delivery records found.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
       }
       const recipient=interaction.options.getUser('user',true);
       const messageText=interaction.options.getString('message',true).trim();
       if(recipient.bot||recipient.id===client.user?.id||recipient.id===interaction.user.id){
-        await interaction.reply({content:'Pasirink kitą tikrą narį (ne botą ir ne save).',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'Select a different real member (not a bot or yourself).',flags:MessageFlags.Ephemeral});return;
       }
       if(!messageText||messageText.length>1800){
-        await interaction.reply({content:'Žinutė turi būti 1–1800 simbolių.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'The message must be 1–1800 characters.',flags:MessageFlags.Ephemeral});return;
       }
       const member=await guild.members.fetch(recipient.id).catch(()=>null);
-      if(!member){await interaction.reply({content:'Gavėjas turi būti šio serverio narys.',flags:MessageFlags.Ephemeral});return;}
+      if(!member){await interaction.reply({content:'The recipient must be a member of this server.',flags:MessageFlags.Ephemeral});return;}
       const since=new Date(Date.now()-24*60*60_000);
       const recent=await db.auditEvent.findMany({where:{guildId:id,event:'ADMIN_DM_SENT',actorId:interaction.user.id,createdAt:{gte:since}},orderBy:{createdAt:'desc'},take:20,select:{createdAt:true}});
       if(recent.length>=20){await interaction.reply({content:'Pasiektas 20 DM per 24 val. limitas.',flags:MessageFlags.Ephemeral});return;}
-      if(recent[0]&&Date.now()-recent[0].createdAt.getTime()<60_000){await interaction.reply({content:'Palauk 60 sekundžių prieš siųsdamas kitą DM.',flags:MessageFlags.Ephemeral});return;}
+      if(recent[0]&&Date.now()-recent[0].createdAt.getTime()<60_000){await interaction.reply({content:'Wait 60 seconds before sending another DM.',flags:MessageFlags.Ephemeral});return;}
       await interaction.deferReply({flags:MessageFlags.Ephemeral});
       try{
-        await recipient.send({content:'📩 **'+guild.name.replace(/[@*_`~|]/g,'')+' administracijos žinutė**\n'+messageText+'\n\n_Siuntė serverio administratorius: '+interaction.user.username+'_ ',allowedMentions:{parse:[]}});
+        await recipient.send({content:'📩 **'+guild.name.replace(/[@*_`~|]/g,'')+' administration message**\n'+messageText+'\n\n_Sent by server administrator: '+interaction.user.username+'_ ',allowedMentions:{parse:[]}});
       }catch{
-        await interaction.editReply('Nepavyko išsiųsti DM. Gavėjas gali būti išjungęs privačias žinutes.');return;
+        await interaction.editReply('Could not send the DM. The recipient may have disabled direct messages.');return;
       }
       await db.auditEvent.create({data:{guildId:id,event:'ADMIN_DM_SENT',actorId:interaction.user.id,detail:recipient.id}});
-      await interaction.editReply('✅ DM sėkmingai išsiųsta <@'+recipient.id+'>. Žinutės turinys istorijoje nesaugomas.');return;
+      await interaction.editReply('✅ DM successfully sent to <@'+recipient.id+'>. Message content is not stored in history.');return;
     }
     if(cmd==='faq-set'||cmd==='faq-remove'||cmd==='faq-list'){
-      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server teisės.',flags:MessageFlags.Ephemeral});return;}
+      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Manage Server permission is required.',flags:MessageFlags.Ephemeral});return;}
       if(cmd==='faq-list'){
         const rules=await loadFaq(id);
         const lines=[...rules.keys()].slice(0,30).map((trigger,i)=>(i+1)+'. '+trigger);
-        await interaction.reply({content:lines.length?'**Auto Responder frazės:**\n'+lines.join('\n'):'Automatinių atsakymų dar nėra.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
+        await interaction.reply({content:lines.length?'**Auto Responder phrases:**\n'+lines.join('\n'):'No automatic replies have been configured.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
       }
       const trigger=normalizeFaq(interaction.options.getString('trigger',true));
-      if(trigger.length<3||trigger.length>100){await interaction.reply({content:'Frazė turi būti 3–100 simbolių.',flags:MessageFlags.Ephemeral});return;}
+      if(trigger.length<3||trigger.length>100){await interaction.reply({content:'The phrase must be 3–100 characters.',flags:MessageFlags.Ephemeral});return;}
       const answer=cmd==='faq-set'?interaction.options.getString('answer',true).trim():null;
-      if(answer!==null&&(!answer||answer.length>1500)){await interaction.reply({content:'Atsakymas turi būti 1–1500 simbolių.',flags:MessageFlags.Ephemeral});return;}
+      if(answer!==null&&(!answer||answer.length>1500)){await interaction.reply({content:'The answer must be 1–1500 characters.',flags:MessageFlags.Ephemeral});return;}
       const rules=await loadFaq(id);
-      if(answer!==null&&!rules.has(trigger)&&rules.size>=100){await interaction.reply({content:'Pasiektas 100 taisyklių limitas.',flags:MessageFlags.Ephemeral});return;}
+      if(answer!==null&&!rules.has(trigger)&&rules.size>=100){await interaction.reply({content:'The 100-rule limit has been reached.',flags:MessageFlags.Ephemeral});return;}
       await db.auditEvent.create({data:{guildId:id,event:'FAQ_RULE',actorId:interaction.user.id,detail:JSON.stringify({trigger,answer})}});
       faqCache.delete(id);
-      await interaction.reply({content:answer!==null?'✅ Automatinis atsakymas išsaugotas.':'🗑️ Automatinis atsakymas išjungtas.',flags:MessageFlags.Ephemeral});return;
+      await interaction.reply({content:answer!==null?'✅ Automatic reply saved.':'🗑️ Automatic reply disabled.',flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='apply'){
       const modal=new ModalBuilder().setCustomId('dg_staff_application').setTitle('Lextrum • Staff Application');
-      const motivation=new TextInputBuilder().setCustomId('motivation').setLabel('Kodėl nori prisijungti prie staff?').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(20).setMaxLength(1000);
-      const experience=new TextInputBuilder().setCustomId('experience').setLabel('Patirtis ir įgūdžiai').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000);
-      const availability=new TextInputBuilder().setCustomId('availability').setLabel('Kiek laiko gali skirti per savaitę?').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
+      const motivation=new TextInputBuilder().setCustomId('motivation').setLabel('Why do you want to join the staff team?').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(20).setMaxLength(1000);
+      const experience=new TextInputBuilder().setCustomId('experience').setLabel('Experience and skills').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000);
+      const availability=new TextInputBuilder().setCustomId('availability').setLabel('How much time can you commit per week?').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
       modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(motivation),new ActionRowBuilder<TextInputBuilder>().addComponents(experience),new ActionRowBuilder<TextInputBuilder>().addComponents(availability));
       await interaction.showModal(modal);return;
     }
     if(cmd==='applications'){
-      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server teisės.',flags:MessageFlags.Ephemeral});return;}
+      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Manage Server permission is required.',flags:MessageFlags.Ephemeral});return;}
       const records=await db.auditEvent.findMany({where:{guildId:id,event:'STAFF_APPLICATION'},orderBy:{createdAt:'desc'},take:interaction.options.getInteger('limit')??10});
       const body=records.map(x=>'• <@'+x.actorId+'> • <t:'+Math.floor(x.createdAt.getTime()/1000)+':R> • '+(x.detail??'').slice(0,100)).join('\n');
-      await interaction.reply({content:body||'Staff paraiškų dar nėra.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
+      await interaction.reply({content:body||'No staff applications yet.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return;
     }
     if(cmd==='ticket-config'){
-      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server teisės.',flags:MessageFlags.Ephemeral});return;}
+      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Manage Server permission is required.',flags:MessageFlags.Ephemeral});return;}
       const channel=interaction.options.getChannel('feedback_channel',true);
       await db.communityPanel.upsert({where:{guildId:id},create:{guildId:id,feedbackChannelId:channel.id},update:{feedbackChannelId:channel.id}});
       await interaction.reply({content:'⭐ Transcript ir feedback kanalas nustatytas: <#'+channel.id+'>',flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='createorder'){
       if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){
-        await interaction.reply({content:'Tik administracija gali kurti užsakymus.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'Only administrators can create orders.',flags:MessageFlags.Ephemeral});return;
       }
       const orderNumber=interaction.options.getString('ordernumber',true).trim();
       const productName=interaction.options.getString('product_name',true).trim();
       const productNumber=(interaction.options.getString('productnumber')??'1').trim();
       const buyerId=interaction.options.getUser('buyer')?.id;
       if(!/^[a-zA-Z0-9_-]{3,40}$/.test(orderNumber)||!/^[a-zA-Z0-9_-]{1,30}$/.test(productNumber)){
-        await interaction.reply({content:'Leidžiami tik raidžių, skaičių, brūkšnelių ir _ numeriai.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'Only letters, digits, hyphens and underscores are allowed.',flags:MessageFlags.Ephemeral});return;
       }
       const existing=await db.digitalOrder.findUnique({where:{guildId_orderNumber:{guildId:id,orderNumber}},include:{items:true}});
       if(existing?.buyerId&&buyerId&&existing.buyerId!==buyerId&&existing.items.some(item=>item.deliveredAt)){
-        await interaction.reply({content:'Šio užsakymo prekė jau perduota kitam pirkėjui.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'This order item has already been delivered to another buyer.',flags:MessageFlags.Ephemeral});return;
       }
       const itemExisting=existing?.items.find(item=>item.productNumber===productNumber);
       if(itemExisting?.deliveredAt){
-        await interaction.reply({content:'Šis produktas jau atsiimtas ir nebegali būti keičiamas.',flags:MessageFlags.Ephemeral});return;
+        await interaction.reply({content:'This product has already been collected and cannot be changed.',flags:MessageFlags.Ephemeral});return;
       }
       const order=await db.digitalOrder.upsert({
         where:{guildId_orderNumber:{guildId:id,orderNumber}},
@@ -523,7 +523,7 @@ client.on(Events.InteractionCreate,async interaction=>{
         update:{productName}
       });
       await audit(id,'ORDER_CREATED',interaction.user.id,orderNumber+' #'+productNumber);
-      await interaction.reply({content:'📦 **Order #'+orderNumber+'** · Prekė #'+productNumber+' — '+productName+'\n'+(buyerId?'Pirkėjas: <@'+buyerId+'>':'⚠️ Pirkėjas dar nepriskirtas')+'\nFailą gali įkelti svetainės **Orders** skiltyje. Atsiėmimas: `/recieveorder`.',flags:MessageFlags.Ephemeral});return;
+      await interaction.reply({content:'📦 **Order #'+orderNumber+'** · Item #'+productNumber+' — '+productName+'\n'+(buyerId?'Buyer: <@'+buyerId+'>':'⚠️ No buyer has been assigned')+'\nUpload the file in the website's **Orders** section. Collection: `/recieveorder`.',flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='recieveorder'){
       const orderNumber=interaction.options.getString('ordernumber',true).trim();
@@ -534,8 +534,8 @@ client.on(Events.InteractionCreate,async interaction=>{
       const order=await db.digitalOrder.findUnique({where:{guildId_orderNumber:{guildId:id,orderNumber}},include:{items:{select:{id:true,productName:true,productNumber:true,fileName:true,deliveredAt:true,deliveryState:true,preparationStatus:true}}}});
       // Check ownership before disclosing order contents or selecting a product.
       if(!order){await interaction.reply({content:'Order not found. Please check your order number or contact support.',flags:MessageFlags.Ephemeral});return;}
-      if(!order.buyerId){await interaction.reply({content:'Užsakymas dar nepriskirtas pirkėjui. Susisiek su administracija.',flags:MessageFlags.Ephemeral});return;}
-      if(order.buyerId!==interaction.user.id){await interaction.reply({content:'Šis užsakymas nepriskirtas tavo Discord paskyrai.',flags:MessageFlags.Ephemeral});return;}
+      if(!order.buyerId){await interaction.reply({content:'This order has not been assigned to a buyer yet. Contact an administrator.',flags:MessageFlags.Ephemeral});return;}
+      if(order.buyerId!==interaction.user.id){await interaction.reply({content:'This order is not assigned to your Discord account.',flags:MessageFlags.Ephemeral});return;}
       // Normalize typographic dashes, repeated whitespace and Unicode variants.
       // Do not use fuzzy substring matching for multi-item orders: that could deliver the wrong product.
       const normalizeProduct=(value:string)=>value.normalize('NFKC').toLocaleLowerCase('en-US')
@@ -591,92 +591,92 @@ client.on(Events.InteractionCreate,async interaction=>{
       if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server leidimo.',flags:MessageFlags.Ephemeral});return;}
       const channel=interaction.options.getChannel('channel',true);
       await db.guildConfig.upsert({where:{guildId:id},create:{guildId:id,suggestionChannelId:channel.id},update:{suggestionChannelId:channel.id}});
-      await interaction.reply({content:'💡 Pasiūlymų kanalas nustatytas: <#'+channel.id+'>',flags:MessageFlags.Ephemeral});return;
+      await interaction.reply({content:'💡 Suggestions channel set: <#'+channel.id+'>',flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='giveaway-reroll'){
-      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server teisės.',flags:MessageFlags.Ephemeral});return;}
+      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Manage Server permission is required.',flags:MessageFlags.Ephemeral});return;}
       const messageId=interaction.options.getString('message_id',true).trim();
-      if(!/^\d{17,20}$/.test(messageId)){await interaction.reply({content:'Neteisingas giveaway žinutės ID.',flags:MessageFlags.Ephemeral});return;}
+      if(!/^\d{17,20}$/.test(messageId)){await interaction.reply({content:'Invalid giveaway message ID.',flags:MessageFlags.Ephemeral});return;}
       const giveaway=await db.giveaway.findFirst({where:{guildId:id,messageId}});
       if(!giveaway){await interaction.reply({content:'Giveaway nerastas.',flags:MessageFlags.Ephemeral});return;}
       if(!giveaway.ended){await interaction.reply({content:'Reroll galimas tik pasibaigus giveaway.',flags:MessageFlags.Ephemeral});return;}
       await interaction.deferReply({flags:MessageFlags.Ephemeral});
       const entries=await db.giveawayEntry.findMany({where:{giveawayId:giveaway.id},select:{userId:true}});
       const pool=entries.map(e=>e.userId);
-      if(!pool.length){await interaction.editReply('Giveaway neturi dalyvių.');return;}
+      if(!pool.length){await interaction.editReply('This giveaway has no entries.');return;}
       const winners:string[]=[];
       const requested=Math.min(interaction.options.getInteger('winners')??giveaway.winnerCount,pool.length);
       while(winners.length<requested){winners.push(pool.splice(randomInt(pool.length),1)[0]);}
       const channel=await guild.channels.fetch(giveaway.channelId).catch(()=>null);
       if(!channel?.isTextBased()||!('send' in channel)){await interaction.editReply('Giveaway kanalas neprieinamas.');return;}
-      const message=await channel.send({content:'🎉 **Giveaway reroll** • '+giveaway.prize+'\nNauji laimėtojai: '+winners.map(userId=>'<@'+userId+'>').join(', '),allowedMentions:{users:winners}});
+      const message=await channel.send({content:'🎉 **Giveaway reroll** • '+giveaway.prize+'\nNew winners: '+winners.map(userId=>'<@'+userId+'>').join(', '),allowedMentions:{users:winners}});
       await audit(id,'GIVEAWAY_REROLL',interaction.user.id,giveaway.id+' '+winners.join(','));
-      await interaction.editReply('Nauji laimėtojai paskelbti: '+message.url);return;
+      await interaction.editReply('New winners announced: '+message.url);return;
     }
     if(cmd==='suggestion-status'){
-      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Reikia Manage Server teisės.',flags:MessageFlags.Ephemeral});return;}
+      if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)){await interaction.reply({content:'Manage Server permission is required.',flags:MessageFlags.Ephemeral});return;}
       const messageId=interaction.options.getString('message_id',true).trim();
       const status=interaction.options.getString('status',true);
       const note=interaction.options.getString('note')?.trim();
-      if(!/^\d{17,20}$/.test(messageId)){await interaction.reply({content:'Netinkamas žinutės ID.',flags:MessageFlags.Ephemeral});return;}
+      if(!/^\d{17,20}$/.test(messageId)){await interaction.reply({content:'Invalid message ID.',flags:MessageFlags.Ephemeral});return;}
       const cfg=await db.guildConfig.findUnique({where:{guildId:id}});
-      if(!cfg?.suggestionChannelId){await interaction.reply({content:'Nustatyk pasiūlymų kanalą su /suggestion-config.',flags:MessageFlags.Ephemeral});return;}
+      if(!cfg?.suggestionChannelId){await interaction.reply({content:'Set up a suggestions channel with /suggestion-config.',flags:MessageFlags.Ephemeral});return;}
       const channel=await guild.channels.fetch(cfg.suggestionChannelId).catch(()=>null);
-      if(!channel||channel.type!==ChannelType.GuildText){await interaction.reply({content:'Pasiūlymų kanalas neprieinamas.',flags:MessageFlags.Ephemeral});return;}
+      if(!channel||channel.type!==ChannelType.GuildText){await interaction.reply({content:'The suggestions channel is unavailable.',flags:MessageFlags.Ephemeral});return;}
       const post=await channel.messages.fetch(messageId).catch(()=>null);
       const v2Suggestion=post?.flags.has(MessageFlags.IsComponentsV2)?post.components.find(c=>c.type===17):null;
       const v2Data=v2Suggestion?.toJSON() as unknown as {type:17;accent_color?:number;components?:Array<{type:number;content?:string}>}|undefined;
       const isOurSuggestion=await db.auditEvent.findFirst({where:{guildId:id,event:'SUGGESTION',detail:messageId},select:{id:true}});
-      const v2Valid=Boolean(isOurSuggestion&&v2Data?.components?.some(c=>c.type===10&&c.content?.includes('**Autorius:**')));
-      if(!post||post.author.id!==client.user?.id||(!v2Valid&&(!post.embeds[0]||!post.embeds[0].title?.startsWith('💡')))){await interaction.reply({content:'Nerastas šio boto pasiūlymas nurodytame kanale.',flags:MessageFlags.Ephemeral});return;}
+      const v2Valid=Boolean(isOurSuggestion&&v2Data?.components?.some(c=>c.type===10&&c.content?.includes('**Author:**')));
+      if(!post||post.author.id!==client.user?.id||(!v2Valid&&(!post.embeds[0]||!post.embeds[0].title?.startsWith('💡')))){await interaction.reply({content:'No suggestion posted by this bot was found in the specified channel.',flags:MessageFlags.Ephemeral});return;}
       const labels:Record<string,string>={pending:'⏳ Pending',accepted:'✅ Accepted',in_progress:'🔧 In Progress',implemented:'🚀 Implemented',denied:'❌ Denied'};
       const colors:Record<string,number>={pending:0x8066f2,accepted:0x57f287,in_progress:0xfee75c,implemented:0x2ecc71,denied:0xed4245};
       if(v2Data?.components&&v2Valid){
         const updated=v2Data.components.map(child=>{
-          if(child.type!==10||!child.content?.startsWith('**Būsena:**'))return child;
-          return {...child,content:'**Būsena:** '+(labels[status]??status)+(note?'\n**Staff komentaras:** '+note.slice(0,500):'')};
+          if(child.type!==10||!child.content?.startsWith('**Status:**'))return child;
+          return {...child,content:'**Status:** '+(labels[status]??status)+(note?'\n**Staff comment:** '+note.slice(0,500):'')};
         });
         await post.edit({components:[{type:17,accent_color:colors[status]??0x8066f2,components:updated} as unknown as ContainerBuilder],allowedMentions:{parse:[]}});
       }else{
         const embed=EmbedBuilder.from(post.embeds[0]).setColor(colors[status]??0x8066f2).setFooter({text:'Status: '+(labels[status]??status)+' • 👍 Pritariu • 👎 Nepritariu'});
-        const fields=(post.embeds[0].fields??[]).filter(f=>!['Būsena','Staff komentaras'].includes(f.name));
-        embed.setFields(...fields,{name:'Būsena',value:labels[status]??status},...(note?[{name:'Staff komentaras',value:note}]:[]));
+        const fields=(post.embeds[0].fields??[]).filter(f=>!['Status','Staff comment'].includes(f.name));
+        embed.setFields(...fields,{name:'Status',value:labels[status]??status},...(note?[{name:'Staff comment',value:note}]:[]));
         await post.edit({embeds:[embed],allowedMentions:{parse:[]}});
       }
       await audit(id,'SUGGESTION_STATUS',interaction.user.id,messageId+' → '+status);
-      await interaction.reply({content:'Pasiūlymo būsena atnaujinta: '+(labels[status]??status)+'\n'+post.url,flags:MessageFlags.Ephemeral});return;
+      await interaction.reply({content:'Suggestion status updated: '+(labels[status]??status)+'\n'+post.url,flags:MessageFlags.Ephemeral});return;
     }
     if(cmd==='suggestion'){
       const cfg=await db.guildConfig.findUnique({where:{guildId:id}});
-      if(!cfg?.suggestionChannelId){await interaction.reply({content:'Administratorius turi nustatyti kanalą per /suggestion-config.',flags:MessageFlags.Ephemeral});return;}
+      if(!cfg?.suggestionChannelId){await interaction.reply({content:'An administrator must set a channel using /suggestion-config.',flags:MessageFlags.Ephemeral});return;}
       const idea=interaction.options.getString('idea',true).trim();
       const reason=interaction.options.getString('reason')?.trim();
       const attachment=interaction.options.getAttachment('image');
-      if(attachment&&(!attachment.contentType?.startsWith('image/')||attachment.size>8_000_000)){await interaction.reply({content:'Pridėk paveikslėlį iki 8 MB (PNG, JPG, GIF ir kt.).',flags:MessageFlags.Ephemeral});return;}
+      if(attachment&&(!attachment.contentType?.startsWith('image/')||attachment.size>8_000_000)){await interaction.reply({content:'Attach an image up to 8 MB (PNG, JPG, GIF, etc.).',flags:MessageFlags.Ephemeral});return;}
       const channel=await guild.channels.fetch(cfg.suggestionChannelId).catch(()=>null);
-      if(!channel||channel.type!==ChannelType.GuildText){await interaction.reply({content:'Pasiūlymų kanalas nerastas arba neprieinamas.',flags:MessageFlags.Ephemeral});return;}
+      if(!channel||channel.type!==ChannelType.GuildText){await interaction.reply({content:'The suggestions channel was not found or is unavailable.',flags:MessageFlags.Ephemeral});return;}
       await interaction.deferReply({flags:MessageFlags.Ephemeral});
       const settingRecord=await db.auditEvent.findFirst({where:{guildId:id,event:'SUGGESTION_SETTINGS'},orderBy:{createdAt:'desc'},select:{detail:true}});
       let settings:Record<string,string>={};
       try{if(settingRecord?.detail)settings=JSON.parse(settingRecord.detail) as Record<string,string>;}catch{}
-      const heading=(settings.title||'Naujas pasiūlymas').slice(0,90);
+      const heading=(settings.title||'New suggestion').slice(0,90);
       const pending=(settings.pendingLabel||'⏳ Pending').slice(0,80);
-      const proposalContent='**💡 '+heading+'**\n\n'+idea+'\n\n**Autorius:** <@'+interaction.user.id+'>'+(reason?'\n\n**Kodėl?**\n'+reason:'');
-      if(proposalContent.length>3900){await interaction.editReply('Pasiūlymas per ilgas V2 panelei.');return;}
+      const proposalContent='**💡 '+heading+'**\n\n'+idea+'\n\n**Author:** <@'+interaction.user.id+'>'+(reason?'\n\n**Why?**\n'+reason:'');
+      if(proposalContent.length>3900){await interaction.editReply('The suggestion is too long for a V2 panel.');return;}
       const emojiValue=(value:string)=>{const match=/^<(a?):([a-zA-Z0-9_]+):(\d{17,20})>$/.exec(value);return match?{id:match[3],name:match[2],animated:match[1]==='a'}:{name:value};};
       const upEmoji=settings.upEmoji||'👍',downEmoji=settings.downEmoji||'👎';
       const upLabel=(settings.upLabel||'Pritariu').slice(0,45),downLabel=(settings.downLabel||'Nepritariu').slice(0,45);
       const color=settings.color&&/^#[0-9a-fA-F]{6}$/.test(settings.color)?parseInt(settings.color.slice(1),16):0x8066f2;
       const proposalChildren:Record<string,unknown>[]=[{type:10,content:proposalContent}];
       if(attachment)proposalChildren.push({type:12,items:[{media:{url:attachment.url}}]});
-      proposalChildren.push({type:10,content:'**Būsena:** '+pending});
+      proposalChildren.push({type:10,content:'**Status:** '+pending});
       proposalChildren.push({type:1,components:[
         {type:2,style:3,custom_id:'lx_suggest:up',label:upLabel+' · 0',emoji:emojiValue(upEmoji)},
         {type:2,style:4,custom_id:'lx_suggest:down',label:downLabel+' · 0',emoji:emojiValue(downEmoji)}
       ]});
       const posted=await channel.send({flags:MessageFlags.IsComponentsV2,components:[{type:17,accent_color:color,components:proposalChildren} as unknown as ContainerBuilder],allowedMentions:{parse:[]}});
       await db.auditEvent.create({data:{guildId:id,event:'SUGGESTION',actorId:interaction.user.id,detail:posted.id}});
-      await interaction.editReply('💡 Pasiūlymas paskelbtas: '+posted.url);
+      await interaction.editReply('💡 Suggestion published: '+posted.url);
       return;
     }
     if(cmd==='ping'){await interaction.reply({content:'Pong! Bot is online.',flags:MessageFlags.Ephemeral});return;}
@@ -720,7 +720,7 @@ client.on(Events.InteractionCreate,async interaction=>{
       if(!ch || !ch.isTextBased() || !('send' in ch)){await interaction.reply({content:'Announcement channel unavailable.',flags:MessageFlags.Ephemeral});return;}
       const pingEveryone=interaction.options.getBoolean('everyone')??false;
       const pingRole=interaction.options.getRole('role');
-      if((pingEveryone||pingRole)&&!interaction.memberPermissions?.has(PermissionFlagsBits.MentionEveryone)){await interaction.reply({content:'Norint žymėti @everyone arba roles reikia Mention Everyone teisės.',flags:MessageFlags.Ephemeral});return;}
+      if((pingEveryone||pingRole)&&!interaction.memberPermissions?.has(PermissionFlagsBits.MentionEveryone)){await interaction.reply({content:'Mention Everyone permission is required to mention @everyone or roles.',flags:MessageFlags.Ephemeral});return;}
       const pingText=[pingEveryone?'@everyone':null,pingRole?'<@&'+pingRole.id+'>':null].filter(Boolean).join(' ');
       const announceText=[pingText,'**'+interaction.options.getString('title',true)+'**',interaction.options.getString('body',true)].filter(Boolean).join('\n\n');
       const announcePanel=new ContainerBuilder().setAccentColor(0x5865f2).addTextDisplayComponents(new TextDisplayBuilder().setContent(announceText.slice(0,4000)));
@@ -751,22 +751,22 @@ client.on(Events.InteractionCreate,async interaction=>{
   await interaction.deferReply({flags:MessageFlags.Ephemeral});
   const guildId=interaction.guildId;
   const last=await db.auditEvent.findFirst({where:{guildId,event:'STAFF_APPLICATION',actorId:interaction.user.id},orderBy:{createdAt:'desc'}});
-  if(last&&Date.now()-last.createdAt.getTime()<7*24*60*60_000){await interaction.editReply('Paraišką jau pateikei per pastarąsias 7 dienas.');return;}
+  if(last&&Date.now()-last.createdAt.getTime()<7*24*60*60_000){await interaction.editReply('You have already submitted an application in the last 7 days.');return;}
   const motivation=interaction.fields.getTextInputValue('motivation');
   const experience=interaction.fields.getTextInputValue('experience');
   const availability=interaction.fields.getTextInputValue('availability');
   const cfg=await db.guildConfig.findUnique({where:{guildId}});
-  if(!cfg?.logChannelId){await interaction.editReply('Staff paraiškoms administratorius turi nustatyti log kanalą per /setup.');return;}
+  if(!cfg?.logChannelId){await interaction.editReply('An administrator must configure the staff application log channel with /setup.');return;}
   const channel=await interaction.guild!.channels.fetch(cfg.logChannelId).catch(()=>null);
-  if(!channel?.isTextBased()||!('send' in channel)){await interaction.editReply('Staff paraiškų kanalas neprieinamas.');return;}
-  const staffText=['**📋 Nauja staff paraiška**','**Kandidatas:** <@'+interaction.user.id+'>','**Motyvacija:**\n'+motivation.slice(0,1024),'**Patirtis:**\n'+experience.slice(0,1024),'**Prieinamumas:**\n'+availability.slice(0,1024)].join('\n\n');
+  if(!channel?.isTextBased()||!('send' in channel)){await interaction.editReply('The staff applications channel is unavailable.');return;}
+  const staffText=['**📋 New staff application**','**Applicant:** <@'+interaction.user.id+'>','**Motivation:**\n'+motivation.slice(0,1024),'**Experience:**\n'+experience.slice(0,1024),'**Availability:**\n'+availability.slice(0,1024)].join('\n\n');
   const staffPanel=new ContainerBuilder().setAccentColor(0x5865f2);
   // The two text blocks stay under Discord's 4000-character Text Display limit.
   staffPanel.addTextDisplayComponents(new TextDisplayBuilder().setContent(staffText.slice(0,4000)));
   const sent=await channel.send({flags:MessageFlags.IsComponentsV2,components:[staffPanel],allowedMentions:{parse:[]}});
   await db.auditEvent.create({data:{guildId,event:'STAFF_APPLICATION',actorId:interaction.user.id,detail:sent.id}});
-  await interaction.editReply('✅ Paraiška pateikta staff komandai. Ačiū!');
- }catch(e){log.error(e,'Staff application failed');if(interaction.deferred)await interaction.editReply('Nepavyko pateikti paraiškos.').catch(()=>{});}
+  await interaction.editReply('✅ Application submitted to the staff team. Thank you!');
+ }catch(e){log.error(e,'Staff application failed');if(interaction.deferred)await interaction.editReply('Could not submit the application.').catch(()=>{});}
 });
 client.on(Events.InteractionCreate,async interaction=>{
  if((!interaction.isButton()&&!interaction.isStringSelectMenu()&&!interaction.isModalSubmit())||!interaction.inGuild())return;
@@ -774,33 +774,33 @@ client.on(Events.InteractionCreate,async interaction=>{
  try{
   const guild=interaction.guild!,guildId=guild.id,userId=interaction.user.id;
   const cfg=await db.communityPanel.findUnique({where:{guildId}});
-  if(!cfg){await interaction.reply({content:'Sistema dar nesukonfigūruota.',flags:MessageFlags.Ephemeral});return;}
+  if(!cfg){await interaction.reply({content:'The system has not been configured yet.',flags:MessageFlags.Ephemeral});return;}
   if(interaction.customId==='dg_verify'){
-   if(!cfg.verifiedRoleId){await interaction.reply({content:'Verify rolė nenustatyta.',flags:MessageFlags.Ephemeral});return;}
+   if(!cfg.verifiedRoleId){await interaction.reply({content:'The verification role has not been configured.',flags:MessageFlags.Ephemeral});return;}
    const role=await guild.roles.fetch(cfg.verifiedRoleId);
-   if(!role||role.managed||[PermissionFlagsBits.Administrator,PermissionFlagsBits.ManageGuild,PermissionFlagsBits.ManageRoles,PermissionFlagsBits.BanMembers,PermissionFlagsBits.KickMembers].some(p=>role.permissions.has(p))){await interaction.reply({content:'Verify rolė netinkama.',flags:MessageFlags.Ephemeral});return;}
+   if(!role||role.managed||[PermissionFlagsBits.Administrator,PermissionFlagsBits.ManageGuild,PermissionFlagsBits.ManageRoles,PermissionFlagsBits.BanMembers,PermissionFlagsBits.KickMembers].some(p=>role.permissions.has(p))){await interaction.reply({content:'The verification role is invalid.',flags:MessageFlags.Ephemeral});return;}
    const member=await guild.members.fetch(userId);
    await member.roles.add(cfg.verifiedRoleId,'DevGuard verification');
-   await interaction.reply({content:'Patvirtinta! Rolė suteikta.',flags:MessageFlags.Ephemeral});
+   await interaction.reply({content:'Verified! Role assigned.',flags:MessageFlags.Ephemeral});
    await audit(guildId,'VERIFY',userId);
    return;
   }
-  if(interaction.customId==='dg_ticket_cancel'&&interaction.isButton()){await interaction.update({content:'❌ Ticket kūrimas atšauktas.',components:[]});return;}
-  if(interaction.customId==='dg_ticket_close_cancel'&&interaction.isButton()){await interaction.update({content:'Ticketas paliktas atidarytas.',components:[]});return;}
+  if(interaction.customId==='dg_ticket_cancel'&&interaction.isButton()){await interaction.update({content:'❌ Ticket creation cancelled.',components:[]});return;}
+  if(interaction.customId==='dg_ticket_close_cancel'&&interaction.isButton()){await interaction.update({content:'The ticket has been left open.',components:[]});return;}
   // Open the question modal directly after a category selection; no intermediate confirmation.
   // Keep legacy confirmation clicks functional for already-sent ephemeral messages.
   if(interaction.customId==='dg_ticket_open'||interaction.customId==='dg_ticket_select'||interaction.customId.startsWith('dg_ticket_confirm:')){
    if(!interaction.isButton()&&!interaction.isStringSelectMenu())return;
    const ticketType=interaction.isStringSelectMenu()?interaction.values[0]:
     interaction.customId.startsWith('dg_ticket_confirm:')?decodeURIComponent(interaction.customId.slice('dg_ticket_confirm:'.length)):'General';
-   if(!ticketType.trim()||ticketType.length>70){await interaction.reply({content:'Netinkamas ticket pasirinkimas.',flags:MessageFlags.Ephemeral});return;}
+   if(!ticketType.trim()||ticketType.length>70){await interaction.reply({content:'Invalid ticket category selection.',flags:MessageFlags.Ephemeral});return;}
    const existing=await db.supportTicket.findFirst({where:{guildId,userId,status:'open'}});
-   if(existing){await interaction.reply({content:'Jau turi atidarytą ticketą: <#'+existing.channelId+'>',flags:MessageFlags.Ephemeral});return;}
+   if(existing){await interaction.reply({content:'You already have an open ticket: <#'+existing.channelId+'>',flags:MessageFlags.Ephemeral});return;}
    type TicketQuestion={label:string;style:'short'|'paragraph';required:boolean};
    let options:{label:string;questions?:TicketQuestion[]}[]=[];
    try{options=JSON.parse(cfg.ticketOptionsJson??'[]');}catch{}
    const option=options.find(o=>o.label===ticketType);
-   const questions=option?.questions?.length?option.questions:[{label:'Priežastis / Reason',style:'short' as const,required:true},{label:'Aprašyk problemą / Details',style:'paragraph' as const,required:true}];
+   const questions=option?.questions?.length?option.questions:[{label:'Reason',style:'short' as const,required:true},{label:'Describe the issue',style:'paragraph' as const,required:true}];
    const modal=new ModalBuilder().setCustomId('dg_ticket_form:'+encodeURIComponent(ticketType)).setTitle(('Lextrum • '+ticketType).slice(0,45));
    questions.slice(0,5).forEach((q,i)=>modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('q'+i).setLabel(q.label.slice(0,45)).setStyle(q.style==='paragraph'?TextInputStyle.Paragraph:TextInputStyle.Short).setRequired(q.required).setMaxLength(q.style==='paragraph'?1500:200))));
    await interaction.showModal(modal);return;
@@ -810,30 +810,30 @@ client.on(Events.InteractionCreate,async interaction=>{
    const ticket=await db.supportTicket.findUnique({where:{channelId:interaction.channelId??''}});
    if(!ticket||ticket.status!=='open')return;
    const member=await guild.members.fetch(userId);
-   if(ticket.userId!==userId&&!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'Neturi teisės uždaryti.',flags:MessageFlags.Ephemeral});return;}
+   if(ticket.userId!==userId&&!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'You do not have permission to close this ticket.',flags:MessageFlags.Ephemeral});return;}
    // Continue into the existing close handler below.
   }
   if(interaction.customId.startsWith('dg_ticket_form:')){
    if(!interaction.isModalSubmit())return;
    const ticketType=decodeURIComponent(interaction.customId.slice('dg_ticket_form:'.length));
-   if(!ticketType||ticketType.length>70){await interaction.reply({content:'Netinkama kategorija',flags:MessageFlags.Ephemeral});return;}
+   if(!ticketType||ticketType.length>70){await interaction.reply({content:'Invalid category',flags:MessageFlags.Ephemeral});return;}
    let options:{label:string;questions?:{label:string;style:string;required:boolean}[]}[]=[];
    try{options=JSON.parse(cfg.ticketOptionsJson??'[]');}catch{}
    const questions=options.find(o=>o.label===ticketType)?.questions;
-   const fields=(questions?.length?questions:[{label:'Priežastis / Reason',style:'short',required:true},{label:'Aprašyk problemą / Details',style:'paragraph',required:true}]).slice(0,5);
+   const fields=(questions?.length?questions:[{label:'Reason',style:'short',required:true},{label:'Describe the issue',style:'paragraph',required:true}]).slice(0,5);
    const answers=fields.map((q,i)=>({name:q.label,value:interaction.fields.getTextInputValue('q'+i)||'—'}));
    const subject=answers[0]?.value??ticketType;
    const details=answers.map(a=>'**'+a.name+'**\n'+a.value).join('\n\n').slice(0,3900);
-   if(!cfg.ticketCategoryId){await interaction.reply({content:'Ticket kategorija nenustatyta.',flags:MessageFlags.Ephemeral});return;}
+   if(!cfg.ticketCategoryId){await interaction.reply({content:'The ticket category has not been configured.',flags:MessageFlags.Ephemeral});return;}
    await interaction.deferReply({flags:MessageFlags.Ephemeral});
    const existing=await db.supportTicket.findFirst({where:{guildId,userId,status:'open'}});
-   if(existing){const old=await guild.channels.fetch(existing.channelId).catch(()=>null);if(old){await interaction.editReply('Jau turi atidarytą ticketą: <#'+existing.channelId+'>');return;}await db.supportTicket.update({where:{id:existing.id},data:{status:'closed',closedAt:new Date()}});}
+   if(existing){const old=await guild.channels.fetch(existing.channelId).catch(()=>null);if(old){await interaction.editReply('You already have an open ticket: <#'+existing.channelId+'>');return;}await db.supportTicket.update({where:{id:existing.id},data:{status:'closed',closedAt:new Date()}});}
    const me=await guild.members.fetchMe();
-   if(!me.permissions.has(PermissionFlagsBits.ManageChannels)){await interaction.editReply('Botui trūksta Manage Channels leidimo.');return;}
+   if(!me.permissions.has(PermissionFlagsBits.ManageChannels)){await interaction.editReply('The bot lacks Manage Channels permission.');return;}
    const supportRole=cfg.supportRoleId?await guild.roles.fetch(cfg.supportRoleId):null;
    if(cfg.supportRoleId&&(!supportRole||supportRole.id===guild.roles.everyone.id)){
     log.warn({guildId,supportRoleId:cfg.supportRoleId},'Invalid ticket support role');
-    await interaction.editReply('Support role is missing or invalid. Please contact a server administrator. / Pagalbos rolė netinkama.');
+    await interaction.editReply('Support role is missing or invalid. Please contact a server administrator.');
     return;
    }
    const overwrites=[
@@ -844,24 +844,24 @@ client.on(Events.InteractionCreate,async interaction=>{
    if(supportRole)overwrites.push({id:supportRole.id,type:OverwriteType.Role,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
    const channel=await guild.channels.create({name:(ticketType?ticketType.toLowerCase().normalize('NFKD').replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,32)+'-':'ticket-')+userId.slice(-6),type:ChannelType.GuildText,parent:cfg.ticketCategoryId??undefined,permissionOverwrites:overwrites,reason:'DevGuard support ticket'});
    try{await db.supportTicket.create({data:{guildId,userId,channelId:channel.id}});}catch(e){await channel.delete().catch(()=>{});throw e;}
-   const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dg_ticket_claim').setLabel('Priimti / Claim').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('dg_ticket_close').setLabel('Uždaryti / Close').setStyle(ButtonStyle.Danger));
+   const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dg_ticket_claim').setLabel('Claim').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('dg_ticket_close').setLabel('Close').setStyle(ButtonStyle.Danger));
    const ticketContainer=new ContainerBuilder().setAccentColor(0x8066f2)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('🎫 **'+ticketType.replace(/[*_~`\\]/g,'')+'** • <@'+userId+'> '+(cfg.supportRoleId?'<@&'+cfg.supportRoleId+'>':'')))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('**'+subject.replace(/\\*/g,'')+'**\\n\\n'+details.slice(0,3600)))
     .addActionRowComponents(row);
    await channel.send({flags:MessageFlags.IsComponentsV2,components:[ticketContainer],allowedMentions:{users:[userId],roles:cfg.supportRoleId?[cfg.supportRoleId]:[]}});
-   await interaction.editReply('Ticketas sukurtas: <#'+channel.id+'>');
+   await interaction.editReply('Ticket created: <#'+channel.id+'>');
    await audit(guildId,'TICKET_OPEN',userId,(ticketType?ticketType+' • ':'')+channel.id);
    return;
   }
   const ticket=interaction.channelId ? await db.supportTicket.findUnique({where:{channelId:interaction.channelId}}) : null;
-  if(!ticket||ticket.status!=='open'){await interaction.reply({content:'Ticketas nerastas arba uždarytas.',flags:MessageFlags.Ephemeral});return;}
+  if(!ticket||ticket.status!=='open'){await interaction.reply({content:'Ticket not found or already closed.',flags:MessageFlags.Ephemeral});return;}
   const member=await guild.members.fetch(userId);
-  if(ticket.userId!==userId&&!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'Neturi teisės uždaryti šio ticketo.',flags:MessageFlags.Ephemeral});return;}
+  if(ticket.userId!==userId&&!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'You do not have permission to close this ticket.',flags:MessageFlags.Ephemeral});return;}
   if(interaction.customId==='dg_ticket_claim'){
-   if(!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'Tik support komanda gali priskirti ticketą.',flags:MessageFlags.Ephemeral});return;}
+   if(!member.permissions.has(PermissionFlagsBits.ManageChannels)&&(!cfg.supportRoleId||!member.roles.cache.has(cfg.supportRoleId))){await interaction.reply({content:'Only the support team can claim tickets.',flags:MessageFlags.Ephemeral});return;}
    const ch=interaction.channel;
-   if(!ch||ch.type!==ChannelType.GuildText){await interaction.reply({content:'Neteisingas kanalas',flags:MessageFlags.Ephemeral});return;}
+   if(!ch||ch.type!==ChannelType.GuildText){await interaction.reply({content:'Invalid channel',flags:MessageFlags.Ephemeral});return;}
    // Persist the claim before announcing it: the SLA scanner reads claimedById.
    if(ch.topic?.startsWith('Claimed by ')){
     const previousClaimer=/^Claimed by .*\((\d+)\)$/.exec(ch.topic)?.[1];
@@ -876,12 +876,12 @@ client.on(Events.InteractionCreate,async interaction=>{
    await audit(guildId,'TICKET_CLAIM',userId,ch.id);return;
   }
   if(interaction.customId==='dg_ticket_close'){
-   const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dg_ticket_close_confirm').setLabel('Taip, uždaryti').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('dg_ticket_close_cancel').setLabel('Atšaukti').setStyle(ButtonStyle.Secondary));
-   await interaction.reply({content:'Ar tikrai nori uždaryti šį ticketą?',components:[row],flags:MessageFlags.Ephemeral});return;
+   const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dg_ticket_close_confirm').setLabel('Yes, close').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('dg_ticket_close_cancel').setLabel('Cancel').setStyle(ButtonStyle.Secondary));
+   await interaction.reply({content:'Are you sure you want to close this ticket?',components:[row],flags:MessageFlags.Ephemeral});return;
   }
   await interaction.deferUpdate();
   const ch=interaction.channel;
-  if(!ch||!ch.isTextBased()||!('messages' in ch)){await interaction.followUp({content:'Ticket kanalas nepasiekiamas.',flags:MessageFlags.Ephemeral});return;}
+  if(!ch||!ch.isTextBased()||!('messages' in ch)){await interaction.followUp({content:'The ticket channel is unavailable.',flags:MessageFlags.Ephemeral});return;}
   // Persist transcript before deleting the channel. Include attachments and paginate history.
   const lines:string[]=[];
   let before:string|undefined;
@@ -898,21 +898,21 @@ client.on(Events.InteractionCreate,async interaction=>{
   const transcript=lines.reverse().join('\n').slice(0,7_000_000)||'No messages.';
   const claimedBy=/^Claimed by .*\((\d+)\)$/.exec(ch.type===ChannelType.GuildText?(ch.topic??''):'')?.[1]??null;
   const updated=await db.supportTicket.updateMany({where:{id:ticket.id,status:'open'},data:{status:'closed',closedAt:new Date(),closedById:userId,claimedById:claimedBy,transcriptText:transcript}});
-  if(!updated.count){await interaction.followUp({content:'Ticketas jau uždarytas.',flags:MessageFlags.Ephemeral});return;}
+  if(!updated.count){await interaction.followUp({content:'This ticket is already closed.',flags:MessageFlags.Ephemeral});return;}
   const file=new AttachmentBuilder(Buffer.from(transcript,'utf8'),{name:'ticket-'+ticket.id+'.txt'});
   {
    const logs=await transcriptDestination(guildId);
-   if(logs)await logs.send({content:'📄 Ticket **'+(ch.type===ChannelType.GuildText?ch.name:'Support ticket')+'** uždarytas • <@'+ticket.userId+'> • uždarė <@'+userId+'>',files:[file],allowedMentions:{parse:[]}}).catch(e=>log.error(e,'Transcript channel delivery failed'));
+   if(logs)await logs.send({content:'📄 Ticket **'+(ch.type===ChannelType.GuildText?ch.name:'Support ticket')+'** closed • <@'+ticket.userId+'> • closed by <@'+userId+'>',files:[file],allowedMentions:{parse:[]}}).catch(e=>log.error(e,'Transcript channel delivery failed'));
   }
   await audit(guildId,'TICKET_CLOSE',userId,ticket.channelId).catch(e=>log.warn(e,'Ticket audit failed'));
   try{
    const owner=await client.users.fetch(ticket.userId);
    const row=new ActionRowBuilder<ButtonBuilder>().addComponents([1,2,3,4,5].map(n=>new ButtonBuilder().setCustomId('dg_feedback:'+ticket.id+':'+n).setLabel(n+' ⭐').setStyle(n>=4?ButtonStyle.Success:ButtonStyle.Secondary)));
-   await owner.send({content:'🎫 Tavo ticketas **'+(ch.type===ChannelType.GuildText?ch.name:'Support ticket')+'** uždarytas. Įvertink pagalbą nuo 1 iki 5 žvaigždučių. Atsakymas bus perduotas support komandai.',components:[row]});
+   await owner.send({content:'🎫 Your ticket **'+(ch.type===ChannelType.GuildText?ch.name:'Support ticket')+'** has been closed. Rate the support you received from 1 to 5 stars. Your feedback will be shared with the support team.',components:[row]});
   }catch(e){log.warn({ticketId:ticket.id,error:e},'Could not DM ticket feedback request');}
   await interaction.channel?.delete().catch(e=>log.error(e,'Ticket channel delete failed'));
 
- }catch(e){log.error(e,'Community panel interaction failed');if(interaction.deferred||interaction.replied)await interaction.editReply('An error occurred. Please contact server support. / Įvyko klaida. Kreipkis į administraciją.').catch(()=>{});else await interaction.reply({content:'An error occurred. Please contact server support. / Įvyko klaida. Kreipkis į administraciją.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+ }catch(e){log.error(e,'Community panel interaction failed');if(interaction.deferred||interaction.replied)await interaction.editReply('An error occurred. Please contact server support.').catch(()=>{});else await interaction.reply({content:'An error occurred. Please contact server support.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
 });
 
 
@@ -953,13 +953,13 @@ client.on(Events.InteractionCreate,async interaction=>{
  if(!interaction.isButton()||!interaction.customId.startsWith('dg_feedback:'))return;
  try{
   const match=/^dg_feedback:([^:]+):([1-5])$/.exec(interaction.customId);
-  if(!match){await interaction.reply({content:'Netinkamas įvertinimas.',flags:MessageFlags.Ephemeral});return;}
+  if(!match){await interaction.reply({content:'Invalid rating.',flags:MessageFlags.Ephemeral});return;}
   const [,ticketId,ratingText]=match;
   const ticket=await db.supportTicket.findUnique({where:{id:ticketId}});
-  if(!ticket||ticket.userId!==interaction.user.id||ticket.status!=='closed'){await interaction.reply({content:'Šio ticketo vertinti negali.',flags:MessageFlags.Ephemeral});return;}
+  if(!ticket||ticket.userId!==interaction.user.id||ticket.status!=='closed'){await interaction.reply({content:'You cannot rate this ticket.',flags:MessageFlags.Ephemeral});return;}
   const rating=Number(ratingText);
   const changed=await db.supportTicket.updateMany({where:{id:ticketId,feedbackRating:null,status:'closed'},data:{feedbackRating:rating,feedbackAt:new Date()}});
-  if(!changed.count){await interaction.reply({content:'Šis ticketas jau įvertintas.',flags:MessageFlags.Ephemeral});return;}
+  if(!changed.count){await interaction.reply({content:'This ticket has already been rated.',flags:MessageFlags.Ephemeral});return;}
   const cfg=await db.communityPanel.findUnique({where:{guildId:ticket.guildId}});
   const channel=await feedbackDestination(ticket.guildId,cfg?.feedbackChannelId);
   let delivered=false;
@@ -976,8 +976,8 @@ client.on(Events.InteractionCreate,async interaction=>{
     delivered=true;
    }catch(e){log.error({error:e,channelId:channel.id,ticketId},'Feedback log delivery failed');}
   }
-  await interaction.update({content:delivered?'Ačiū! Įvertinai pagalbą '+rating+'/5 ⭐. Įvertinimas nusiųstas support komandai.':'Įvertinimas '+rating+'/5 ⭐ išsaugotas, bet jo nepavyko išsiųsti į feedback kanalą. Pranešk administratoriui, kad patikrintų kanalo nustatymus ir boto leidimus.',components:[]});
- }catch(e){log.error(e,'Ticket feedback failed');if(!interaction.replied&&!interaction.deferred)await interaction.reply({content:'Nepavyko išsaugoti įvertinimo.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+  await interaction.update({content:delivered?'Thank you! You rated the support '+rating+'/5 ⭐. Your rating was sent to the support team.':'Rating '+rating+'/5 ⭐ saved, but could not be sent to the feedback channel. Ask an administrator to check the channel configuration and bot permissions.',components:[]});
+ }catch(e){log.error(e,'Ticket feedback failed');if(!interaction.replied&&!interaction.deferred)await interaction.reply({content:'Could not save the rating.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
 });
 
 
@@ -986,10 +986,10 @@ client.on(Events.InteractionCreate,async interaction=>{
  try{
   const id=interaction.customId.slice('dg_giveaway:'.length);
   const giveaway=await db.giveaway.findUnique({where:{id}});
-  if(!giveaway||giveaway.guildId!==interaction.guildId||giveaway.ended||giveaway.endsAt<=new Date()){await interaction.reply({content:'Šis giveaway jau baigėsi.',flags:MessageFlags.Ephemeral});return;}
+  if(!giveaway||giveaway.guildId!==interaction.guildId||giveaway.ended||giveaway.endsAt<=new Date()){await interaction.reply({content:'This giveaway has already ended.',flags:MessageFlags.Ephemeral});return;}
   const key={giveawayId_userId:{giveawayId:id,userId:interaction.user.id}};
   const existing=await db.giveawayEntry.findUnique({where:key});
-  if(existing){await db.giveawayEntry.delete({where:key});await interaction.reply({content:'Dalyvavimas atšauktas.',flags:MessageFlags.Ephemeral});}
+  if(existing){await db.giveawayEntry.delete({where:key});await interaction.reply({content:'Entry cancelled.',flags:MessageFlags.Ephemeral});}
   else{await db.giveawayEntry.create({data:{giveawayId:id,userId:interaction.user.id}});await interaction.reply({content:'Dalyvauji giveaway! 🎉',flags:MessageFlags.Ephemeral});}
   try{
    const count=await db.giveawayEntry.count({where:{giveawayId:id}});
@@ -1012,7 +1012,7 @@ client.on(Events.InteractionCreate,async interaction=>{
     }else await message.edit({components:[row]});
    }
   }catch(e){log.warn({error:e,giveawayId:id},'Could not refresh giveaway participant count');}
- }catch(e){log.error(e,'Giveaway button');if(!interaction.replied)await interaction.reply({content:'Nepavyko. Bandyk dar kartą.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+ }catch(e){log.error(e,'Giveaway button');if(!interaction.replied)await interaction.reply({content:'Something went wrong. Please try again.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
 });
 async function finishGiveaways(){
  const due=await db.giveaway.findMany({where:{ended:false,endsAt:{lte:new Date()}},take:20});
@@ -1037,12 +1037,12 @@ async function finishGiveaways(){
             const buttons=(child.components as Array<{custom_id?:string}>|undefined)??[];
             return !buttons.some(button=>button.custom_id==='dg_giveaway:'+g.id);
           });
-          children.push({type:10,content:'**🔒 Giveaway baigėsi**'});
+          children.push({type:10,content:'**🔒 Giveaway ended**'});
           await original.edit({components:[{type:17,accent_color:data.accent_color,components:children} as unknown as ContainerBuilder]}).catch(e=>log.warn(e,'Failed to finish V2 giveaway panel'));
         }
       }else await original.edit({components:[]}).catch(()=>{});
     }
-    await ch.send({content:winners.length?'🎉 Giveaway baigėsi! **'+g.prize+'**\nLaimėtojai: '+winners.map(id=>'<@'+id+'>').join(', '):'Giveaway baigėsi: **'+g.prize+'**. Dalyvių nebuvo.',allowedMentions:{users:winners}});
+    await ch.send({content:winners.length?'🎉 Giveaway ended! **'+g.prize+'**\nWinners: '+winners.map(id=>'<@'+id+'>').join(', '):'Giveaway ended: **'+g.prize+'**. There were no entries.',allowedMentions:{users:winners}});
    }
    await audit(g.guildId,'GIVEAWAY_ENDED',undefined,g.prize);
   }catch(e){log.error(e,'Could not announce giveaway result');}
@@ -1086,10 +1086,10 @@ client.on(Events.InteractionCreate,async interaction=>{
   await interaction.deferReply({flags:MessageFlags.Ephemeral});
   const guildId=interaction.guildId,messageId=interaction.message.id;
   if(!interaction.message.flags.has(MessageFlags.IsComponentsV2)||interaction.message.author.id!==client.user?.id){
-   await interaction.editReply('Netinkama pasiūlymo panelė.');return;
+   await interaction.editReply('Invalid suggestions panel.');return;
   }
   const existing=await db.auditEvent.findFirst({where:{guildId,event:'SUGGESTION',detail:messageId},select:{id:true}});
-  if(!existing){await interaction.editReply('Šis pasiūlymas nebeaktyvus.');return;}
+  if(!existing){await interaction.editReply('This suggestion is no longer active.');return;}
   const event='SUGGESTION_VOTE:'+messageId;
   const direction=interaction.customId.endsWith(':up')?'up':'down';
   const previous=await db.auditEvent.findFirst({where:{guildId,event,actorId:interaction.user.id},orderBy:[{createdAt:'desc'},{id:'desc'}],select:{detail:true}});
@@ -1119,11 +1119,11 @@ client.on(Events.InteractionCreate,async interaction=>{
     await message.edit({components:[{type:17,accent_color:raw.accent_color,components:updated} as unknown as ContainerBuilder]});
    }
   }
-  await interaction.editReply(vote==='none'?'Balsas atšauktas.':vote==='up'?'✅ Balsavai už pasiūlymą!':'✅ Balsavai prieš pasiūlymą!');
+  await interaction.editReply(vote==='none'?'Vote removed.':vote==='up'?'✅ You voted for the suggestion!':'✅ You voted against the suggestion!');
  }catch(error){
   log.error(error,'Suggestion V2 vote failed');
-  if(interaction.deferred||interaction.replied)await interaction.editReply('Nepavyko užregistruoti balso.').catch(()=>{});
-  else await interaction.reply({content:'Nepavyko užregistruoti balso.',flags:MessageFlags.Ephemeral}).catch(()=>{});
+  if(interaction.deferred||interaction.replied)await interaction.editReply('Could not record your vote.').catch(()=>{});
+  else await interaction.reply({content:'Could not record your vote.',flags:MessageFlags.Ephemeral}).catch(()=>{});
  }
 });
 
@@ -1195,23 +1195,23 @@ client.on(Events.InteractionCreate,async interaction=>{
  const itemId=interaction.customId.slice(interaction.customId.indexOf(':')+1);
  if(!/^c[a-z0-9]{15,35}$/i.test(itemId)){await interaction.reply({content:'Neteisingas produkto identifikatorius.',flags:MessageFlags.Ephemeral});return;}
  if(interaction.customId.startsWith('lx_order_decline:')){
-  await interaction.reply({content:'❌ Taisyklių nepriėmei. Failas nebuvo išsiųstas.',flags:MessageFlags.Ephemeral});return;
+  await interaction.reply({content:'❌ You did not accept the rules. The file was not sent.',flags:MessageFlags.Ephemeral});return;
  }
  await interaction.deferReply({flags:MessageFlags.Ephemeral});
  try{
   const item=await db.digitalOrderItem.findUnique({where:{id:itemId},include:{order:true}});
   if(!item||item.order.guildId!==interaction.guildId||item.order.buyerId!==interaction.user.id){
-   await interaction.editReply('Užsakymas nepriskirtas tavo Discord paskyrai.');return;
+   await interaction.editReply('The order is not assigned to your Discord account.');return;
   }
   if(item.preparationStatus!=='ready'){await interaction.editReply('This order is not ready for delivery yet. Please try again later.');return;}
   if(!item.fileData||!item.fileName){
-   await interaction.editReply('Failas dar neįkeltas. Kreipkis į administraciją.');return;
+   await interaction.editReply('The file has not been uploaded yet. Contact an administrator.');return;
   }
   if(item.deliveredAt){
-   await interaction.editReply('Ši prekė jau buvo išsiųsta. Jei failą pametei, kreipkis į administraciją.');return;
+   await interaction.editReply('This item has already been delivered. If you lost the file, contact an administrator.');return;
   }
   const claim=await db.digitalOrderItem.updateMany({where:{id:item.id,deliveryState:'pending',deliveredAt:null,preparationStatus:'ready'},data:{deliveryState:'sending'}});
-  if(claim.count!==1){await interaction.editReply('Ši prekė jau siunčiama arba jau atsiimta.');return;}
+  if(claim.count!==1){await interaction.editReply('This item is being delivered or has already been collected.');return;}
   try{
    const dm=await interaction.user.createDM();
    // Safe ASCII attachment names prevent discord.js builder validation failures from spaces/special characters.
@@ -1252,7 +1252,7 @@ client.on(Events.InteractionCreate,async interaction=>{
   }
  }catch(error){
   log.error(error,'Order acceptance failed');
-  await interaction.editReply('Nepavyko pristatyti prekės. Kreipkis į administraciją.').catch(()=>{});
+  await interaction.editReply('Could not deliver the item. Contact an administrator.').catch(()=>{});
  }
 });
 
@@ -1299,22 +1299,22 @@ client.on(Events.InteractionCreate,async interaction=>{
  try{
   const guild=interaction.guild!;
   const record=await db.auditEvent.findFirst({where:{guildId:guild.id,event:'SELF_ROLE_PANEL:'+interaction.message.id},select:{detail:true}});
-  if(!record?.detail){await interaction.reply({content:'Šis Self-Roles panelis nebeaktyvus. Paprašyk administratoriaus sukurti naują.',flags:MessageFlags.Ephemeral});return;}
+  if(!record?.detail){await interaction.reply({content:'This Self-Roles panel is no longer active. Ask an administrator to create a new one.',flags:MessageFlags.Ephemeral});return;}
   let cfg:unknown;
   try{cfg=JSON.parse(record.detail);}catch{}
   if(!cfg||typeof cfg!=='object'||!Array.isArray((cfg as {roleIds?:unknown}).roleIds)){
-   await interaction.reply({content:'Self-Roles konfigūracija sugadinta.',flags:MessageFlags.Ephemeral});return;
+   await interaction.reply({content:'Self-Roles configuration is invalid.',flags:MessageFlags.Ephemeral});return;
   }
   const allowed=(cfg as {roleIds:unknown[]}).roleIds;
   const permitted=new Set(allowed.filter((v):v is string=>typeof v==='string'&&/^\d{17,20}$/.test(v)));
   if(!selectedIds.length||selectedIds.some(id=>!permitted.has(id))){
-   await interaction.reply({content:'Neleidžiamas rolės pasirinkimas.',flags:MessageFlags.Ephemeral});return;
+   await interaction.reply({content:'This role selection is not allowed.',flags:MessageFlags.Ephemeral});return;
   }
   await interaction.deferReply({flags:MessageFlags.Ephemeral});
   const member=await guild.members.fetch(interaction.user.id);
   const me=await guild.members.fetchMe();
   if(!me.permissions.has(PermissionFlagsBits.ManageRoles)){
-   await interaction.editReply('Botui reikia Manage Roles teisės.');return;
+   await interaction.editReply('The bot needs Manage Roles permission.');return;
   }
   const updated:string[]=[],removed:string[]=[],failed:string[]=[];
   const dangerous=PermissionFlagsBits.Administrator|PermissionFlagsBits.ManageGuild|PermissionFlagsBits.ManageRoles|PermissionFlagsBits.BanMembers|PermissionFlagsBits.KickMembers|PermissionFlagsBits.ManageChannels|PermissionFlagsBits.ManageWebhooks;
@@ -1328,12 +1328,12 @@ client.on(Events.InteractionCreate,async interaction=>{
     else{await member.roles.add(id,'Lextrum self-role selection');updated.push(role.name);}
    }catch(error){failed.push(id);log.warn({error,guildId:guild.id,roleId:id},'Self-role update failed');}
   }
-  const lines=[updated.length?'✅ Pridėta: '+updated.join(', '):'',removed.length?'➖ Pašalinta: '+removed.join(', '):'',failed.length?'⚠️ Kai kurių rolių pakeisti nepavyko. Patikrink rolės aukštį ir boto teises.':''].filter(Boolean);
+  const lines=[updated.length?'✅ Added: '+updated.join(', '):'',removed.length?'➖ Removed: '+removed.join(', '):'',failed.length?'⚠️ Some roles could not be changed. Check the role hierarchy and bot permissions.':''].filter(Boolean);
   await interaction.editReply(lines.join('\\n')||'Nieko nepakeista.');
  }catch(error){
   log.error(error,'Self-role selector failed');
-  if(interaction.deferred||interaction.replied)await interaction.editReply('Nepavyko pakeisti rolių. Bandyk dar kartą.').catch(()=>{});
-  else await interaction.reply({content:'Nepavyko pakeisti rolių. Bandyk dar kartą.',flags:MessageFlags.Ephemeral}).catch(()=>{});
+  if(interaction.deferred||interaction.replied)await interaction.editReply('Could not change roles. Please try again.').catch(()=>{});
+  else await interaction.reply({content:'Could not change roles. Please try again.',flags:MessageFlags.Ephemeral}).catch(()=>{});
  }
 });
 
