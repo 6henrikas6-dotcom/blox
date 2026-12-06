@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { randomInt, randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
-import { Client, GatewayIntentBits, Events, PermissionFlagsBits, ChannelType, EmbedBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder, FileBuilder } from 'discord.js';
+import { Client, GatewayIntentBits, Events, PermissionFlagsBits, OverwriteType, ChannelType, EmbedBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder, FileBuilder } from 'discord.js';
 import pino from 'pino';
 import { REST, Routes } from 'discord.js';
 import { commands } from './commands.js';
@@ -830,12 +830,18 @@ client.on(Events.InteractionCreate,async interaction=>{
    if(existing){const old=await guild.channels.fetch(existing.channelId).catch(()=>null);if(old){await interaction.editReply('Jau turi atidarytą ticketą: <#'+existing.channelId+'>');return;}await db.supportTicket.update({where:{id:existing.id},data:{status:'closed',closedAt:new Date()}});}
    const me=await guild.members.fetchMe();
    if(!me.permissions.has(PermissionFlagsBits.ManageChannels)){await interaction.editReply('Botui trūksta Manage Channels leidimo.');return;}
+   const supportRole=cfg.supportRoleId?await guild.roles.fetch(cfg.supportRoleId):null;
+   if(cfg.supportRoleId&&(!supportRole||supportRole.id===guild.roles.everyone.id)){
+    log.warn({guildId,supportRoleId:cfg.supportRoleId},'Invalid ticket support role');
+    await interaction.editReply('Support role is missing or invalid. Please contact a server administrator. / Pagalbos rolė netinkama.');
+    return;
+   }
    const overwrites=[
-    {id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
-    {id:userId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]},
-    {id:me.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ManageChannels]}
+    {id:guild.roles.everyone.id,type:OverwriteType.Role,deny:[PermissionFlagsBits.ViewChannel]},
+    {id:userId,type:OverwriteType.Member,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]},
+    {id:me.id,type:OverwriteType.Member,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ManageChannels]}
    ];
-   if(cfg.supportRoleId)overwrites.push({id:cfg.supportRoleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
+   if(supportRole)overwrites.push({id:supportRole.id,type:OverwriteType.Role,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
    const channel=await guild.channels.create({name:(ticketType?ticketType.toLowerCase().normalize('NFKD').replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,32)+'-':'ticket-')+userId.slice(-6),type:ChannelType.GuildText,parent:cfg.ticketCategoryId??undefined,permissionOverwrites:overwrites,reason:'DevGuard support ticket'});
    try{await db.supportTicket.create({data:{guildId,userId,channelId:channel.id}});}catch(e){await channel.delete().catch(()=>{});throw e;}
    const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dg_ticket_claim').setLabel('Priimti / Claim').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('dg_ticket_close').setLabel('Uždaryti / Close').setStyle(ButtonStyle.Danger));
@@ -899,7 +905,7 @@ client.on(Events.InteractionCreate,async interaction=>{
   }catch(e){log.warn({ticketId:ticket.id,error:e},'Could not DM ticket feedback request');}
   await interaction.channel?.delete().catch(e=>log.error(e,'Ticket channel delete failed'));
 
- }catch(e){log.error(e,'Community panel interaction failed');if(interaction.deferred||interaction.replied)await interaction.editReply('Įvyko klaida. Patikrink boto leidimus.').catch(()=>{});else await interaction.reply({content:'Įvyko klaida. Patikrink boto leidimus.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+ }catch(e){log.error(e,'Community panel interaction failed');if(interaction.deferred||interaction.replied)await interaction.editReply('An error occurred. Please contact server support. / Įvyko klaida. Kreipkis į administraciją.').catch(()=>{});else await interaction.reply({content:'An error occurred. Please contact server support. / Įvyko klaida. Kreipkis į administraciją.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
 });
 
 
