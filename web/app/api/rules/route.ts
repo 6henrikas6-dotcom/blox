@@ -8,20 +8,20 @@ type Section={body:string};
 export async function POST(request:NextRequest){
  const admin=await requireAdmin();
  if(!admin)return NextResponse.json({error:'Tik administratoriams.'},{status:403});
- if(!await validOrigin())return NextResponse.json({error:'Neleidžiama užklausos kilmė.'},{status:403});
+ if(!await validOrigin())return NextResponse.json({error:'Request origin is not allowed.'},{status:403});
  const guildId=process.env.DISCORD_GUILD_ID;
  const token=process.env.DISCORD_BOT_TOKEN;
- if(!guildId||!token)return NextResponse.json({error:'Discord botas nesukonfigūruotas.'},{status:500});
+ if(!guildId||!token)return NextResponse.json({error:'The Discord bot is not configured.'},{status:500});
  let form:FormData;
  try{form=await request.formData();}catch{return NextResponse.json({error:'Neteisinga forma.'},{status:400});}
  const str=(name:string)=>{const value=form.get(name);return typeof value==='string'?value.trim():'';};
  const channelId=str('channelId'),kind=str('kind'),title=str('title'),description=str('description'),footer=str('footer'),color=str('color');
  if(kind!=='rules'&&kind!=='guidelines')return NextResponse.json({error:'Pasirink Rules arba Guidelines.'},{status:400});
- if(!/^\d{17,20}$/.test(channelId))return NextResponse.json({error:'Pasirink Discord kanalą.'},{status:400});
- if(!title||title.length>200||description.length>1800||footer.length>500)return NextResponse.json({error:'Patikrink antraštės, aprašymo ir poraštės ilgį.'},{status:400});
+ if(!/^\d{17,20}$/.test(channelId))return NextResponse.json({error:'Select a Discord channel.'},{status:400});
+ if(!title||title.length>200||description.length>1800||footer.length>500)return NextResponse.json({error:'Check heading, description, and footer length.'},{status:400});
  const image=form.get('image');
  if(image!==null&&(!(image instanceof File)||image.size===0||image.size>8*1024*1024||!['image/png','image/jpeg','image/webp','image/gif'].includes(image.type)))
-  return NextResponse.json({error:'Nuotrauka turi būti PNG, JPG, WEBP arba GIF iki 8 MB.'},{status:400});
+  return NextResponse.json({error:'Image must be PNG, JPG, WEBP or GIF and under 8 MB.'},{status:400});
  let sections:Section[];
  try{
   const parsed:unknown=JSON.parse(str('sections'));
@@ -34,7 +34,7 @@ export async function POST(request:NextRequest){
    if(!body||body.length>1200)throw Error();
    return {body};
   });
- }catch{return NextResponse.json({error:'Sukurk 1–15 taisyklių skyrių. Kiekviename reikia taisyklės teksto.'},{status:400});}
+ }catch{return NextResponse.json({error:'Create 1–15 rule sections. Each must have rule text.'},{status:400});}
  try{
   const channels=await discord('/guilds/'+guildId+'/channels') as Array<{id:string;type:number}>;
   if(!channels.some(c=>c.id===channelId&&(c.type===0||c.type===5)))
@@ -43,7 +43,7 @@ export async function POST(request:NextRequest){
   const prefix=kind==='rules'?'📜':'📖';
   const children:Record<string,unknown>[]=[];
   const opener='**'+prefix+' '+title+'**'+(description?'\n\n'+description:'');
-  if(opener.length>4000)return NextResponse.json({error:'Įžanga per ilga.'},{status:400});
+  if(opener.length>4000)return NextResponse.json({error:'The introduction is too long.'},{status:400});
   children.push({type:10,content:opener});
   if(image instanceof File){
    const ext=image.type==='image/png'?'png':image.type==='image/jpeg'?'jpg':image.type==='image/webp'?'webp':'gif';
@@ -75,7 +75,7 @@ export async function POST(request:NextRequest){
   const response=await fetch('https://discord.com/api/v10/channels/'+channelId+'/messages',{method:'POST',headers:{Authorization:'Bot '+token},body:multipart,cache:'no-store'});
   if(!response.ok){
    const reason=await response.json().catch(()=>null) as {message?:string}|null;
-   return NextResponse.json({error:'Discord atmetė pranešimą ('+response.status+'): '+(reason?.message??'Patikrink boto leidimus.')},{status:502});
+   return NextResponse.json({error:'Discord rejected the message ('+response.status+'): '+(reason?.message??'Check bot permissions.')},{status:502});
   }
   const sent=await response.json() as {id:string};
   await db.auditEvent.create({data:{guildId,actorId:admin.id,event:kind==='rules'?'RULES_PUBLISHED':'GUIDELINES_PUBLISHED',detail:JSON.stringify({messageId:sent.id,channelId})}}).catch(()=>{});
