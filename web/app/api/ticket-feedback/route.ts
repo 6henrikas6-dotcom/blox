@@ -11,11 +11,11 @@ export async function POST(req:NextRequest){
  if(!guildId)return NextResponse.json({error:'Server is not configured'},{status:500});
  const body=await req.json().catch(()=>null);
  const channelId=body?.channelId;
- if(typeof channelId!=='string'||!/^\d{17,20}$/.test(channelId))return NextResponse.json({error:'Pasirink feedback kanalą'},{status:400});
+ if(typeof channelId!=='string'||!/^\d{17,20}$/.test(channelId))return NextResponse.json({error:'Select a feedback channel'},{status:400});
  try{
   const channels=await discord('/guilds/'+guildId+'/channels') as {id:string;type:number}[];
   if(!channels.some(c=>c.id===channelId&&(c.type===0||c.type===5)))return NextResponse.json({error:'Kanalas nerastas serveryje'},{status:400});
   await db.communityPanel.upsert({where:{guildId},create:{guildId,feedbackChannelId:channelId},update:{feedbackChannelId:channelId}});
   return NextResponse.json({ok:true});
- }catch{return NextResponse.json({error:'Nepavyko išsaugoti feedback kanalo'},{status:500});}
+ }catch{return NextResponse.json({error:'Could not save the feedback channel'},{status:500});}
 }
