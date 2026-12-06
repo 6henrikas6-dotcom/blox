@@ -39,15 +39,15 @@ export async function reviewCard(data:{name:string;staffName:string;rating:numbe
  <circle cx="101" cy="159" r="50" fill="#2a2a2a"/>
  ${starShape(101,155,21,true)}
  ${drawText(`${escapeXml(shorten(data.name,22))}`,176,159,38,"#fff",true,"start")}
- ${drawText(`Įvertino pagalbą - ${escapeXml(shorten(data.ticketName,35))}`,176,195,21,"#bdbdbd",false,"start")}
+ ${drawText(`Rated support - ${escapeXml(shorten(data.ticketName,35))}`,176,195,21,"#bdbdbd",false,"start")}
  ${stars}
- ${drawText(`${data.rating} iš 5`,318,278,23,"#fff",false,"start")}
- ${drawText(`Įvertintas darbuotojas: ${escapeXml(shorten(data.staffName,32))}`,54,329,21,"#c6c6c6",false,"start")}
+ ${drawText(`${data.rating} out of 5`,318,278,23,"#fff",false,"start")}
+ ${drawText(`Rated staff member: ${escapeXml(shorten(data.staffName,32))}`,54,329,21,"#c6c6c6",false,"start")}
  <rect x="792" y="92" width="358" height="249" rx="25" fill="#171717"/>
  ${drawText("Staff average rating",826,139,20,"#c6c6c6",false,"start")}
  ${drawText(data.average.toFixed(1),826,218,72,"#fff",true)}
  ${averageStars}
- ${drawText(`Iš ${data.count} įvertinimų`,826,304,19,"#c6c6c6",false,"start")}
+ ${drawText(`From ${data.count} ratings`,826,304,19,"#c6c6c6",false,"start")}
 
  </svg>`;
  const base=sharp(Buffer.from(svg));

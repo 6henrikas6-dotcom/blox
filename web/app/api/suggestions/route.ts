@@ -8,7 +8,7 @@ type SuggestionSettings={
  upLabel:string;downLabel:string;color:string;pendingLabel:string;
 };
 const defaults:SuggestionSettings={
- channelId:'',title:'Naujas pasiūlymas',upEmoji:'👍',downEmoji:'👎',
+ channelId:'',title:'New suggestion',upEmoji:'👍',downEmoji:'👎',
  upLabel:'Pritariu',downLabel:'Nepritariu',color:'#8066f2',pendingLabel:'⏳ Pending'
 };
 function parseSettings(value:string|null|undefined):Partial<SuggestionSettings>{
@@ -27,7 +27,7 @@ export async function GET(){
  const user=await requireAdmin();
  if(!user)return NextResponse.json({error:'Tik administratoriams.'},{status:403});
  const guildId=process.env.DISCORD_GUILD_ID;
- if(!guildId)return NextResponse.json({error:'Serveris nesukonfigūruotas.'},{status:500});
+ if(!guildId)return NextResponse.json({error:'The server is not configured.'},{status:500});
  const [config,record]=await Promise.all([
   db.guildConfig.findUnique({where:{guildId},select:{suggestionChannelId:true}}),
   db.auditEvent.findFirst({where:{guildId,event:'SUGGESTION_SETTINGS'},orderBy:{createdAt:'desc'},select:{detail:true}})
@@ -37,9 +37,9 @@ export async function GET(){
 export async function POST(request:NextRequest){
  const user=await requireAdmin();
  if(!user)return NextResponse.json({error:'Tik administratoriams.'},{status:403});
- if(!await validOrigin())return NextResponse.json({error:'Netinkama užklausos kilmė.'},{status:403});
+ if(!await validOrigin())return NextResponse.json({error:'Invalid request origin.'},{status:403});
  const guildId=process.env.DISCORD_GUILD_ID;
- if(!guildId)return NextResponse.json({error:'Serveris nesukonfigūruotas.'},{status:500});
+ if(!guildId)return NextResponse.json({error:'The server is not configured.'},{status:500});
  let input:unknown;
  try{input=await request.json();}catch{return NextResponse.json({error:'Neteisingi duomenys.'},{status:400});}
  if(!input||typeof input!=='object')return NextResponse.json({error:'Neteisingi duomenys.'},{status:400});
@@ -51,17 +51,17 @@ export async function POST(request:NextRequest){
   color:get('color'),pendingLabel:get('pendingLabel')
  };
  const emojiPattern=/^(?:<(?:a?):[A-Za-z0-9_]{2,32}:\d{17,20}>|.{1,12})$/u;
- if(!/^\d{17,20}$/.test(settings.channelId))return NextResponse.json({error:'Pasirink Suggestions kanalą.'},{status:400});
+ if(!/^\d{17,20}$/.test(settings.channelId))return NextResponse.json({error:'Select a Suggestions channel.'},{status:400});
  if(!settings.title||settings.title.length>90||!settings.upLabel||!settings.downLabel||settings.upLabel.length>45||settings.downLabel.length>45||!settings.pendingLabel||settings.pendingLabel.length>80)
-  return NextResponse.json({error:'Patikrink tekstų ilgį: pavadinimas iki 90, balsų tekstai iki 45 simbolių.'},{status:400});
+  return NextResponse.json({error:'Check text lengths: title up to 90 characters, vote labels up to 45 characters.'},{status:400});
  if(!emojiPattern.test(settings.upEmoji)||!emojiPattern.test(settings.downEmoji))
-  return NextResponse.json({error:'Įrašyk Unicode emoji arba Discord emoji, pvz. <:name:123456789012345678>.'},{status:400});
+  return NextResponse.json({error:'Enter a Unicode or Discord emoji, e.g. <:name:123456789012345678>.'},{status:400});
  if(!/^#[0-9a-fA-F]{6}$/.test(settings.color))return NextResponse.json({error:'Neteisinga spalva.'},{status:400});
  try{
   const channels=await discord('/guilds/'+guildId+'/channels') as Array<{id:string;type:number}>;
-  if(!channels.some(ch=>ch.id===settings.channelId&&(ch.type===0||ch.type===5)))return NextResponse.json({error:'Pasirink savo serverio tekstinį kanalą.'},{status:400});
+  if(!channels.some(ch=>ch.id===settings.channelId&&(ch.type===0||ch.type===5)))return NextResponse.json({error:'Select a text channel in your server.'},{status:400});
   await db.guildConfig.upsert({where:{guildId},create:{guildId,suggestionChannelId:settings.channelId},update:{suggestionChannelId:settings.channelId}});
   await db.auditEvent.create({data:{guildId,event:'SUGGESTION_SETTINGS',actorId:user.id,detail:JSON.stringify(settings)}});
   return NextResponse.json({ok:true,settings});
- }catch{return NextResponse.json({error:'Nepavyko išsaugoti nustatymų.'},{status:502});}
+ }catch{return NextResponse.json({error:'Could not save settings.'},{status:502});}
 }

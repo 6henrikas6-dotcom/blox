@@ -38,7 +38,7 @@ export function ServerMessages({channels,roles}:{channels:Channel[];roles:Role[]
  },[thumbnail]);
  const fileChanged=(value:File|null,kind:'banner'|'thumb')=>{
   if(value&&(value.size>8*1024*1024||!['image/png','image/jpeg','image/webp','image/gif'].includes(value.type))){
-   setStatus('Paveikslėlis turi būti PNG, JPG, WEBP arba GIF iki 8 MB.');return;
+   setStatus('Image must be PNG, JPG, WEBP or GIF and under 8 MB.');return;
   }
   setStatus('');
   if(kind==='banner'){setBanner(value);if(value)set('bannerUrl','');}
@@ -57,7 +57,7 @@ export function ServerMessages({channels,roles}:{channels:Channel[];roles:Role[]
    if(thumbnail)form.set('thumbnail',thumbnail);
    const response=await fetch('/api/server-messages',{method:'POST',body:form});
    const result=await response.json() as {error?:string;url?:string};
-   setStatus(response.ok?'✅ Pranešimas išsiųstas kaip Lextrum botas.':result.error??'Nepavyko išsiųsti.');
+   setStatus(response.ok?'✅ Message sent as the Lextrum bot.':result.error??'Could not send.');
    if(response.ok)setResultUrl(result.url??'');
   }catch{setStatus('Nepavyko susisiekti su serveriu.');}
   finally{setBusy(false);}
@@ -65,46 +65,46 @@ export function ServerMessages({channels,roles}:{channels:Channel[];roles:Role[]
  return <div className="twocol embed-builder">
   <section className="panel">
    <h3>💬 Server Messages · Lextrum Bot</h3>
-   <p>Siųsk pranešimus tiesiogiai iš tikrosios Lextrum boto paskyros, su jo vardu ir avataru. Čia nereikia įvesti ar keisti siuntėjo vardo. Įvairius siuntėjo vardus ir toliau gali naudoti atskiroje „Embed Sender“ skiltyje.</p>
-   <label>Discord kanalas<select value={draft.channel} onChange={e=>set('channel',e.target.value)}><option value="">Pasirink kanalą</option>{channels.map(c=><option key={c.id} value={c.id}>{c.type===15?'🗂 Forum · ':'#'}{c.name}</option>)}</select></label>
-   {forum&&<label>Forum įrašo pavadinimas<input value={draft.forumTitle} maxLength={100} onChange={e=>set('forumTitle',e.target.value)} placeholder="Pvz. Nauji automobiliai"/></label>}
-   <label>Žymėti visus<select value={draft.mentionAll} onChange={e=>set('mentionAll',e.target.value)}><option value="none">Nežymėti</option><option value="everyone">@everyone</option><option value="here">@here</option></select></label>
-   <label>Pažymėti rolę (nebūtina)<select value={draft.roleId} onChange={e=>set('roleId',e.target.value)}><option value="">Be rolės</option>{roles.map(r=><option key={r.id} value={r.id}>@{r.name}</option>)}</select></label>
-   <label>Tekstas virš pavadinimo (nebūtina)<textarea maxLength={1000} rows={3} value={draft.intro} onChange={e=>set('intro',e.target.value)}/></label>
+   <p>Send messages directly from the Lextrum bot account, using its real name and avatar. No custom sender name is needed here. You can still use custom names in the separate Embed Sender section.</p>
+   <label>Discord channel<select value={draft.channel} onChange={e=>set('channel',e.target.value)}><option value="">Select a channel</option>{channels.map(c=><option key={c.id} value={c.id}>{c.type===15?'🗂 Forum · ':'#'}{c.name}</option>)}</select></label>
+   {forum&&<label>Forum post title<input value={draft.forumTitle} maxLength={100} onChange={e=>set('forumTitle',e.target.value)} placeholder="e.g. New vehicles"/></label>}
+   <label>Mention everyone<select value={draft.mentionAll} onChange={e=>set('mentionAll',e.target.value)}><option value="none">Do not mention</option><option value="everyone">@everyone</option><option value="here">@here</option></select></label>
+   <label>Mention role (optional)<select value={draft.roleId} onChange={e=>set('roleId',e.target.value)}><option value="">No role</option>{roles.map(r=><option key={r.id} value={r.id}>@{r.name}</option>)}</select></label>
+   <label>Text above title (optional)<textarea maxLength={1000} rows={3} value={draft.intro} onChange={e=>set('intro',e.target.value)}/></label>
    <label>Pavadinimas<input maxLength={256} value={draft.title} onChange={e=>set('title',e.target.value)} placeholder="Serverio naujienos"/></label>
-   <label>Pranešimo tekstas<textarea maxLength={3500} rows={7} value={draft.description} onChange={e=>set('description',e.target.value)} placeholder="Įrašyk pranešimą..."/></label>
-   <label>Panelės spalva<input type="color" style={{height:52}} value={draft.color} onChange={e=>set('color',e.target.value)}/></label>
+   <label>Message text<textarea maxLength={3500} rows={7} value={draft.description} onChange={e=>set('description',e.target.value)} placeholder="Enter your message..."/></label>
+   <label>Panel color<input type="color" style={{height:52}} value={draft.color} onChange={e=>set('color',e.target.value)}/></label>
    <label>Didelis baneris (PNG, JPG, WEBP, GIF iki 8 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>fileChanged(e.target.files?.[0]??null,'banner')}/></label>
-   {banner&&<button type="button" className="secondary" onClick={()=>setBanner(null)}>✕ Pašalinti didelę nuotrauką</button>}
+   {banner&&<button type="button" className="secondary" onClick={()=>setBanner(null)}>✕ Remove large image</button>}
    <label>Arba didelio banerio HTTPS nuoroda<input type="url" disabled={!!banner} placeholder="https://..." value={draft.bannerUrl} onChange={e=>set('bannerUrl',e.target.value)}/></label>
-   <label>Maža nuotrauka šalia teksto (nebūtina)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>fileChanged(e.target.files?.[0]??null,'thumb')}/></label>
-   {thumbnail&&<button type="button" className="secondary" onClick={()=>setThumbnail(null)}>✕ Pašalinti mažą nuotrauką</button>}
-   <label>Arba mažos nuotraukos HTTPS nuoroda<input type="url" disabled={!!thumbnail} placeholder="https://..." value={draft.thumbnailUrl} onChange={e=>set('thumbnailUrl',e.target.value)}/></label>
-   <label>Nuorodos mygtuko tekstas (nebūtina)<input maxLength={80} value={draft.buttonLabel} onChange={e=>set('buttonLabel',e.target.value)} placeholder="Atidaryti svetainę"/></label>
-   <label>Nuorodos mygtuko HTTPS adresas (nebūtina)<input type="url" value={draft.buttonUrl} onChange={e=>set('buttonUrl',e.target.value)} placeholder="https://..."/></label>
-   <label>Poraštė<input maxLength={500} value={draft.footer} onChange={e=>set('footer',e.target.value)}/></label>
-   <button type="button" className="primary" disabled={busy||!draft.channel||(forum&&!draft.forumTitle.trim())||(!draft.title.trim()&&!draft.description.trim()&&!draft.intro.trim())} onClick={publish}>{busy?'Siunčiama...':forum?'🚀 Sukurti Forum įrašą':'🚀 Siųsti kaip Lextrum botą'}</button>
+   <label>Small image beside text (optional)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>fileChanged(e.target.files?.[0]??null,'thumb')}/></label>
+   {thumbnail&&<button type="button" className="secondary" onClick={()=>setThumbnail(null)}>✕ Remove small image</button>}
+   <label>Or thumbnail HTTPS URL<input type="url" disabled={!!thumbnail} placeholder="https://..." value={draft.thumbnailUrl} onChange={e=>set('thumbnailUrl',e.target.value)}/></label>
+   <label>Link button label (optional)<input maxLength={80} value={draft.buttonLabel} onChange={e=>set('buttonLabel',e.target.value)} placeholder="Open website"/></label>
+   <label>Link button HTTPS URL (optional)<input type="url" value={draft.buttonUrl} onChange={e=>set('buttonUrl',e.target.value)} placeholder="https://..."/></label>
+   <label>Footer<input maxLength={500} value={draft.footer} onChange={e=>set('footer',e.target.value)}/></label>
+   <button type="button" className="primary" disabled={busy||!draft.channel||(forum&&!draft.forumTitle.trim())||(!draft.title.trim()&&!draft.description.trim()&&!draft.intro.trim())} onClick={publish}>{busy?'Sending...':forum?'🚀 Create forum post':'🚀 Send as Lextrum bot'}</button>
    {status&&<p role="status" style={{color:status.startsWith('✅')?'#82ddb2':'#ffc6a5'}}>{status}</p>}
-   {resultUrl&&<p><a href={resultUrl} target="_blank" rel="noopener noreferrer" style={{color:'#bba9ff'}}>Atidaryti pranešimą Discord ↗</a></p>}
-   <p style={{fontSize:12}}>Tai vienas Discord Components V2 pranešimas. Teksto juodraštis išsaugomas tavo naršyklėje, o paveikslėlį po atnaujinimo reikės pasirinkti iš naujo.</p>
+   {resultUrl&&<p><a href={resultUrl} target="_blank" rel="noopener noreferrer" style={{color:'#bba9ff'}}>Open message in Discord ↗</a></p>}
+   <p style={{fontSize:12}}>This is one Discord Components V2 message. The text draft is saved in your browser; choose images again after a reload.</p>
   </section>
   <section className="panel preview">
-   <h3>👁 Discord peržiūra · Components V2</h3>
+   <h3>👁 Discord preview · Components V2</h3>
    <div className="discord-preview">
-    {forum&&<h3>{draft.forumTitle||"Forum įrašo pavadinimas"}</h3>}
+    {forum&&<h3>{draft.forumTitle||"Forum post title"}</h3>}
     <div className="discord-msg-head"><img className="discord-avatar" src="/lextrum-logo.png" alt="Lextrum" style={{objectFit:'cover'}}/><strong>Lextrum <small>APP</small></strong></div>
     <div className="embed rich-embed self-role-embed" style={{borderLeftColor:draft.color}}>
-     {thumbPreview||draft.thumbnailUrl?<img className="embed-thumb" src={thumbPreview||draft.thumbnailUrl} alt="Maža nuotrauka"/>:null}
+     {thumbPreview||draft.thumbnailUrl?<img className="embed-thumb" src={thumbPreview||draft.thumbnailUrl} alt="Thumbnail image"/>:null}
      {mentionPreview&&<p style={{whiteSpace:'pre-wrap'}}>{mentionPreview}</p>}
      {draft.intro&&<p style={{whiteSpace:'pre-wrap'}}>{draft.intro}</p>}
      {draft.title&&<strong className="embed-title">{draft.title}</strong>}
-     <p style={{whiteSpace:'pre-wrap'}}>{draft.description||'Čia bus tavo Lextrum serverio pranešimas.'}</p>
+     <p style={{whiteSpace:'pre-wrap'}}>{draft.description||'Your Lextrum server announcement will appear here.'}</p>
      {(bannerPreview||draft.bannerUrl)&&<img className="self-role-top-image" src={bannerPreview||draft.bannerUrl} alt="Baneris"/>}
      {draft.buttonUrl&&draft.buttonLabel&&<div className="self-role-button-preview"><span className="self-role-preview-button">{draft.buttonLabel} ↗</span></div>}
      {draft.footer&&<small className="embed-footer">{draft.footer}</small>}
     </div>
    </div>
-   <p style={{fontSize:12}}>Peržiūroje naudojamas svetainės Lextrum logotipas; Discord pranešime automatiškai bus rodomas tikrasis boto vardas ir avataras.</p>
+   <p style={{fontSize:12}}>The preview uses the Lextrum website logo. Discord will display the bot's actual name and avatar.</p>
   </section>
  </div>;
 }
