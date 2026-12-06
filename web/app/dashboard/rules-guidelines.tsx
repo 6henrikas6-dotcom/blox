@@ -5,7 +5,7 @@ type Section={body:string};
 const initialRules:Section[]=[
  {body:'Respect other members; avoid insults and bullying.'},
  {body:'Do not send repetitive messages, advertisements, or unwanted links.'},
- {body:'Follow Discord's Terms of Service and server administrator instructions.'}
+ {body:'Follow Discord Terms of Service and server administrator instructions.'}
 ];
 export function RulesGuidelines({channels}:{channels:Channel[]}){
  const [kind,setKind]=useState<'rules'|'guidelines'>('rules');
