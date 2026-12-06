@@ -59,3 +59,16 @@ label{font-size:13px;font-weight:600;color:#dbe0ef;margin:20px 0}input,select,te
 @media(max-width:1100px){.content{padding:28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{width:230px}.twocol{grid-template-columns:1fr}}
 @media(max-width:700px){.shell{display:block}.sidebar{position:relative;width:100%;height:auto;padding:14px 18px;gap:12px}.sidebar .guild,.sidebar .sidebarbottom,.sidebar .sidecaption{display:none}.sidebar nav{display:none;overflow:visible;flex-direction:column}.sidebar.nav-open nav{display:flex}.sidebar.nav-open .nav-group .sidecaption,.sidebar.nav-open .sidebarbottom{display:block}.mobile-nav-toggle{display:block;position:absolute;right:18px;top:16px}.content{padding:22px 16px 40px}.panel{padding:20px}.welcome{padding:24px}.hero-logo{width:58px;height:58px}.profile{padding:5px}.profile>span:last-child{display:none}.stat{padding:16px}.stat strong{font-size:21px}.stats{gap:10px}.hero{padding:26px}.hero h1{font-size:48px}.event time{display:block}.event{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Obsidian: neutral application chrome; Discord previews retain native colors. */
+:root{--bg:#090909;--surface:#171717;--raised:#222222;--line:#303030;--muted:#a3a3a3;--ink:#fafafa;--accent:#d4d4d4;--primary:#e5e5e5}
+.shell{background:radial-gradient(ellipse at 90% 0%,#202020,transparent 42%),var(--bg)}
+.sidebar{background:#101010}.guildicon{background:linear-gradient(145deg,#525252,#303030);color:#fafafa}
+.brand span:last-child,.hero h1 span,.brandmark,.heroicon,.hero .logo,.eventicon{color:#e5e5e5}
+.sidecaption,.eyebrow,.guild small,.profile,.setting small,.event small,.event time,.fine{color:var(--muted)}
+nav button.active{background:#303030;color:#fafafa;box-shadow:inset 3px 0 #d4d4d4}nav button:hover{background:#252525;color:#fafafa}
+.avatar{background:#303030;color:#fafafa}.welcome{background:linear-gradient(115deg,#292929,#171717);border-color:#404040}
+.primary{background:var(--primary);color:#171717;box-shadow:0 5px 16px #0003}.primary:hover{background:#fff;color:#090909}.secondary:hover{background:#303030}
+label{color:#e5e5e5}input,select,textarea{background:#101010;border-color:#404040}input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #ffffff20}input[type=checkbox],input[type=radio]{accent-color:#a3a3a3}
+.notice{background:#222;border-color:#525252}.ticket-section-editor{background:#121212}.ticket-sections,.role-option{border-color:var(--line)}
+.landing{background:radial-gradient(ellipse at 50% 30%,#303030,transparent 60%),var(--bg)}.hero{background:#171717ee}.hero p{color:var(--muted)}
